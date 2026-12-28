@@ -6,6 +6,7 @@ import CreateGroup from "./CreateGroup";
 import GroupView from "./GroupView";
 import Privacy from "./Privacy";
 import { parseGroupId, readLink } from "./link";
+import { watchWallet } from "./logic";
 import { Card, Notice, Shield } from "./ui";
 import { friendlyError, getEthereum, makeSession, type Session } from "./zama";
 
@@ -29,12 +30,7 @@ export default function App() {
         old?.sdk.terminate();
         return null;
       });
-    ethereum.on("accountsChanged", reset);
-    ethereum.on("chainChanged", reset);
-    return () => {
-      ethereum.removeListener("accountsChanged", reset);
-      ethereum.removeListener("chainChanged", reset);
-    };
+    return watchWallet(ethereum, reset);
   }, []);
 
   async function connect() {

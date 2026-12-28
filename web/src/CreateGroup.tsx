@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { getAddress, isAddress, parseEventLogs, zeroAddress, type Address } from "viem";
 import { abi, CONTRACT, publicClient } from "./chain";
+import { WARNINGS } from "./logic";
 import { Card, Notice } from "./ui";
 import { friendlyError, type Session } from "./zama";
 
@@ -42,7 +43,8 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
   return (
     <Card delay={0.1}>
       <h2>Create a group</h2>
-      <p className="muted">Five wallets. Addresses are public on-chain.</p>
+      <p className="muted">Five wallets. {WARNINGS.create}</p>
+      <p className="notice warn small">{WARNINGS.repeated}</p>
       {members.map((m, i) => (
         <motion.label key={i} className="member-input" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
           <span>Member {i + 1}</span>

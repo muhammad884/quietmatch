@@ -28,10 +28,4 @@ export function makeSession(account: Address) {
 
 export type Session = ReturnType<typeof makeSession>;
 
-/** Short, safe message. Never includes choices or results. */
-export function friendlyError(e: unknown): string {
-  const text = (e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? "";
-  if (/reject|denied/i.test(text)) return "Request was rejected in your wallet.";
-  if (/insufficient funds/i.test(text)) return "Not enough tBNB to pay gas.";
-  return text.slice(0, 180) || "Something went wrong. Please try again.";
-}
+export { friendlyError } from "./logic";

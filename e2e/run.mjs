@@ -121,23 +121,7 @@ async function main() {
 
   // Scripted test picks: 0 and 1 pick each other, 2 picks 0, 3 picks 4, 4 picks both 0 and 3 (breaks the rule).
   const picks = [[1], [0], [0], [4], [0, 3]];
-  for (let i = 0; i < 5; i++) {
-    const others = [0, 1, 2, 3, 4].filter((j) => j !== i);
-    const { encryptedValues, inputProof } = await retry(() =>
-      members[i].sdk.encrypt({
-        values: others.map((j) => ({ type: "ebool", value: picks[i].includes(j) })),
-        contractAddress: CONTRACT,
-        userAddress: members[i].address,
-      }),
-    );
-    const hash = await retry(() =>
-      members[i].wallet.writeContract({
-        address: CONTRACT, abi, functionName: "submit", gasPrice: GAS_PRICE,
-        args: [groupId, encryptedValues, inputProof],
-      }),
-    );
-    await wait(`submit member ${i}`, hash);
-  }
+  for (let i = 0; i < 5; i++) await submit(members, i, groupId, picks[i], `submit member ${i}`);
 
   const computeHash = await retry(() =>
     funder.wallet.writeContract({ address: CONTRACT, abi, functionName: "computeMatches", gasPrice: GAS_PRICE, args: [groupId] }),
@@ -172,7 +156,73 @@ async function main() {
   check("stored choice is not publicly decryptable", (await acl("isAllowedForDecryption", [choice])) === false);
   check("match result is not publicly decryptable", (await acl("isAllowedForDecryption", [pair01])) === false);
 
-  return groupId;
+  await checkMatrix("group A", groupId, members, outsider);
+
+  // Group B: only members 0 and 1 submit, then the deadline passes.
+  const before = await publicClient.getBlock();
+  const deadline = before.timestamp + 240n;
+  const createB = await funder.wallet.writeContract({
+    address: CONTRACT, abi, functionName: "createGroup", gasPrice: GAS_PRICE,
+    args: [members.map((m) => m.address), deadline],
+  });
+  const createdB = await wait("createGroup B (missing members)", createB);
+  const groupB = parseEventLogs({ abi, eventName: "GroupCreated", logs: createdB.logs })[0].args.groupId;
+  for (const i of [0, 1]) await submit(members, i, groupB, [1 - i], `submit B member ${i}`);
+  console.log("Waiting for the group B deadline…");
+  while ((await retry(() => publicClient.getBlock())).timestamp <= deadline) await sleep(10000);
+  const computeB = await retry(() =>
+    funder.wallet.writeContract({ address: CONTRACT, abi, functionName: "computeMatches", gasPrice: GAS_PRICE, args: [groupB] }),
+  );
+  await wait("computeMatches B", computeB);
+  const handles = await checkMatrix("group B", groupB, members, outsider);
+  check("group B: member 0 decrypts the mutual match", (await decrypt(members[0], handles["0-1"])) === true);
+  check("group B: a pair with two missing members decrypts to no match", (await decrypt(members[2], handles["2-3"])) === false);
+  await expectDenied("group B: member 4 cannot decrypt the missing pair (2,3)", members[4], handles["2-3"]);
+  await expectDenied("group B: member 0 cannot decrypt the missing pair (2,3)", members[0], handles["2-3"]);
+
+  return `${groupId} and ${groupB}`;
+}
+
+/** Reads the on-chain permission list for all ten pairs and checks it against every test account. */
+async function checkMatrix(label, groupId, members, outsider) {
+  const handles = {};
+  let exact = true;
+  let publicNone = true;
+  for (let a = 0; a < 5; a++) {
+    for (let b = a + 1; b < 5; b++) {
+      const h = await retry(() =>
+        publicClient.readContract({ address: CONTRACT, abi, functionName: "getMatch", args: [groupId, members[a].address, members[b].address] }),
+      );
+      handles[`${a}-${b}`] = h;
+      for (const [i, who] of [...members, outsider].entries()) {
+        const allowed = await retry(() => acl("persistAllowed", [h, who.address]));
+        if (allowed !== (i === a || i === b)) exact = false;
+      }
+      if (!(await retry(() => acl("persistAllowed", [h, CONTRACT])))) exact = false;
+      if (await retry(() => acl("isAllowedForDecryption", [h]))) publicNone = false;
+    }
+  }
+  check(`${label}: ten distinct result handles`, new Set(Object.values(handles)).size === 10);
+  check(`${label}: ACL allows each result to its own pair and the contract only`, exact);
+  check(`${label}: no result is publicly decryptable`, publicNone);
+  return handles;
+}
+
+async function submit(members, i, groupId, picked, label) {
+  const others = [0, 1, 2, 3, 4].filter((j) => j !== i);
+  const { encryptedValues, inputProof } = await retry(() =>
+    members[i].sdk.encrypt({
+      values: others.map((j) => ({ type: "ebool", value: picked.includes(j) })),
+      contractAddress: CONTRACT,
+      userAddress: members[i].address,
+    }),
+  );
+  const hash = await retry(() =>
+    members[i].wallet.writeContract({
+      address: CONTRACT, abi, functionName: "submit", gasPrice: GAS_PRICE, args: [groupId, encryptedValues, inputProof],
+    }),
+  );
+  await wait(label, hash);
 }
 
 function save(groupId, error) {
@@ -183,7 +233,8 @@ function save(groupId, error) {
     "",
     `Run: ${new Date().toISOString()}. Contract: \`${CONTRACT}\`. Group: ${groupId ?? "n/a"}. Result: **${error ? "FAILED" : "PASSED"}**.`,
     "",
-    "Scripted picks by throwaway wallets: 0↔1, 2→0, 3→4, 4→0 and 3 (two picks, so both void).",
+    "Real network run with throwaway wallets. Group A picks: 0↔1, 2→0, 3→4, 4→0 and 3 (two picks, so both void). Group B: only 0↔1 submit.",
+    "Decryption checks go through the Zama relayer. ACL checks are on-chain reads. Neither is a security audit.",
     "",
     "## Checks",
     ...checks.map((c) => `- ${c.passed ? "✅" : "❌"} ${c.name}`),

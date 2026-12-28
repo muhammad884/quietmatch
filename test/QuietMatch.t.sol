@@ -159,7 +159,86 @@ contract QuietMatchTest is TestFhevm {
         _assertNoMatches();
     }
 
+    function test_threeYesVoids() public {
+        _submitRaw(0, [true, true, true, false]);
+        _submit(1, 0);
+        _submit(2, 0);
+        _submit(3, 0);
+        vm.warp(deadline);
+        qm.computeMatches(id);
+        _assertNoMatches();
+    }
+
+    function test_eachOfTheTenPairsCanMatch() public {
+        disableHCULimits(); // forge runs all ten groups in one transaction; the network caps each transaction separately
+        for (uint256 a = 0; a < 5; a++) {
+            for (uint256 b = a + 1; b < 5; b++) {
+                id = qm.createGroup(who, uint64(block.timestamp + 1 days));
+                _submit(a, b);
+                _submit(b, a);
+                vm.warp(block.timestamp + 1 days);
+                qm.computeMatches(id);
+                _assertMatches(a, b, NOBODY, NOBODY);
+            }
+        }
+    }
+
     // ---------- access control ----------
+
+    /// @dev Ten distinct handles, each allowed to the contract and its own pair only.
+    function _assertIsolatedPairs() internal {
+        bytes32[] memory seen = new bytes32[](10);
+        uint256 n;
+        for (uint256 a = 0; a < 5; a++) {
+            for (uint256 b = a + 1; b < 5; b++) {
+                ebool h = qm.getMatch(id, who[a], who[b]);
+                for (uint256 k = 0; k < n; k++) assertTrue(seen[k] != ebool.unwrap(h), "shared handle");
+                seen[n++] = ebool.unwrap(h);
+
+                assertTrue(qm.allowed(h, address(qm)));
+                assertFalse(qm.allowed(h, outsider));
+                assertFalse(qm.allowed(h, address(this)));
+                _assertDenied(h, outsider, outsiderKey);
+                for (uint256 m = 0; m < 5; m++) {
+                    bool inPair = m == a || m == b;
+                    assertEq(qm.allowed(h, who[m]), inPair);
+                    if (inPair) decrypt(h, address(qm), keys[m]);
+                    else _assertDenied(h, who[m], keys[m]);
+                }
+            }
+        }
+    }
+
+    function test_isolationWhenEveryoneSubmits() public {
+        _submitAll([uint256(1), 0, 3, 2, NOBODY]);
+        qm.computeMatches(id);
+        _assertIsolatedPairs();
+    }
+
+    function test_isolationWhenNobodySubmits() public {
+        vm.warp(deadline);
+        qm.computeMatches(id);
+        _assertIsolatedPairs();
+        _assertNoMatches();
+    }
+
+    function test_isolationWithSomeMissing() public {
+        _submit(0, 1);
+        _submit(1, 0);
+        vm.warp(deadline);
+        qm.computeMatches(id);
+        _assertIsolatedPairs();
+        _assertMatches(0, 1, NOBODY, NOBODY);
+    }
+
+    function test_rejectsNonMemberLookups() public {
+        vm.expectRevert(QuietMatch.NotMember.selector);
+        qm.getMatch(id, who[0], outsider);
+        vm.expectRevert(QuietMatch.NotMember.selector);
+        qm.hasSubmitted(id, outsider);
+        vm.expectRevert(QuietMatch.SamePair.selector);
+        qm.getMatch(id, who[0], who[0]);
+    }
 
     function test_onlyThePairCanDecrypt() public {
         _submitAll([uint256(1), 0, NOBODY, NOBODY, NOBODY]);

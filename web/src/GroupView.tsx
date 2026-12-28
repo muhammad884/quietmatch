@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 import { abi, CHAIN, CONTRACT, publicClient, short } from "./chain";
 import { buildLink } from "./link";
+import { canDecrypt, matchedMembers, WARNINGS } from "./logic";
 import { countdownParts, groupStatus, memberState, remainingSeconds } from "./status";
 import { Busy, Card, CopyButton, Notice, Shield } from "./ui";
 import { friendlyError, type Session } from "./zama";
@@ -140,7 +141,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
 
   const reveal = () =>
     run(async () => {
-      if (!session || me < 0) return;
+      if (!session || !canDecrypt(me, !!group?.computed)) return;
       setStage("Decrypting… sign the request in your wallet");
       const others = group.members.filter((_, i) => i !== me);
       const handles = await Promise.all(
@@ -151,7 +152,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       const clear = await session.sdk.decryption.decryptValues(
         handles.map((encryptedValue) => ({ encryptedValue, contractAddress: CONTRACT })),
       );
-      setMatches(others.filter((_, i) => clear[handles[i]] === true || clear[handles[i]] === 1n));
+      setMatches(matchedMembers(others, handles, clear));
     });
 
   const step = group.computed ? 2 : expired || allIn ? 1 : 0;
@@ -216,6 +217,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
               <>
                 <h3>Who do you want to deal with?</h3>
                 <p className="muted">Pick one member or nobody. They only learn of it if they pick you too.</p>
+                <p className="notice warn small">{WARNINGS.repeated}</p>
                 {[...group.members.map((m, i) => [i, m as string] as const).filter(([i]) => i !== me), [-1, "Nobody"] as const].map(([i, label]) => (
                   <motion.label key={i} whileTap={{ scale: 0.98 }} className={`option ${choice === i ? "selected" : ""}`}>
                     <input type="radio" name="choice" checked={choice === i} onChange={() => { setChoice(i); setConfirming(false); }} />
@@ -225,7 +227,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                 {choice !== null && choice >= 0 && (
                   <label className="check">
                     <input type="checkbox" checked={known} onChange={(e) => setKnown(e.target.checked)} />
-                    <span>I checked the full addresses and I know who holds each wallet. Someone controlling the other four could learn my pick.</span>
+                    <span>{WARNINGS.wallets}</span>
                   </label>
                 )}
                 <AnimatePresence>

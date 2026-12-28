@@ -27,29 +27,19 @@ Fully homomorphic encryption lets the contract compare two picks while both stay
 ## Who can decrypt what
 | Encrypted value | Who is allowed | Lifetime |
 |---|---|---|
-| Submitted inputs, YES count, validity flag | the contract, transient | the `submit` transaction |
+| Submitted inputs, YES count, validity flag, helper values | the contract, transient | cleared when the transaction ends |
 | Stored choice | the contract only | persistent |
-| "false" for a missing member | the contract, transient | the `computeMatches` transaction |
 | Pair match result | the contract and the two members of the pair | persistent |
 
-Nothing is marked publicly decryptable. The contract has no owner and no upgrade path. If two pairs both have two missing members, their results can share one handle; its value is always false, which the public submission status already shows.
+The contract marks nothing publicly decryptable. It has no owner and no upgrade path. Every pair result has its own handle, including pairs with missing members, which are encrypted false. A pair member already knows their result and could choose to share it. Details: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ## Decrypted values in the browser
-The Zama SDK caches decrypted values in the storage it is given. QuietMatch gives it in-memory storage only, so nothing is written to the device's browser storage. A page reload or account change discards the session.
+The app gives the Zama SDK in-memory storage for permits, transport keys and decrypted values, and the app code writes nothing to browser storage. A page reload or wallet change discards the session. We have not audited what the underlying libraries may cache, or tested storage in a real browser.
 
 ## What has been verified
-- 17 contract tests pass in CI. They use a cleartext mock of FHEVM, so they check logic and permissions, not real cryptography.
-- A scripted end-to-end run on BSC testnet passed all 13 checks with real encryption and decryption. See [`evidence/TESTNET.md`](evidence/TESTNET.md) for transaction hashes. It showed:
-  - both members of a mutual pair decrypt the match;
-  - a third member and an outsider are refused that result;
-  - nobody tested, including the chooser, can decrypt a stored choice;
-  - two YES picks void that member's choices.
-- A manual run through the web app, with wallet signatures, decrypted a mutual match.
-
-- The contract source is verified on Sourcify for chain 97 (`exact_match`).
-- 6 frontend tests cover invitation links, the countdown, group status and member status (`npm test --prefix web`).
-
-Not covered: screens and wallet flows have no automated tests. The testnet run checks one group.
+- **Logic tests** (`forge test`): a cleartext mock of FHEVM. They check rules and permissions, not real cryptography.
+- **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. Read the date and contract address in that file to see which deployment it covers.
+- **Frontend tests** (`npm test --prefix web`): pure rules only. Screens and wallet flows have no automated tests.
 
 ## Honest limitations
 - Member addresses, group creator, deadline, submission status and transaction timing are public.

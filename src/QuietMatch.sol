@@ -129,20 +129,19 @@ contract QuietMatch is ZamaBscConfig {
     }
 
     function _computePair(Group storage group, uint256 groupId, uint256 a, uint256 b) private {
-        ebool result = FHE.and(_choiceOrFalse(group, groupId, a, b), _choiceOrFalse(group, groupId, b, a));
+        uint8 pair = uint8((1 << a) | (1 << b));
+        ebool result;
+        if (group.submittedMask & pair == pair) {
+            result = FHE.and(_choices[groupId][a][b], _choices[groupId][b][a]);
+        } else {
+            // Encrypted false. The random operand gives every pair its own handle: two pairs computed
+            // from identical constants would share one handle, and therefore one permission list.
+            result = FHE.and(FHE.randEbool(), FHE.asEbool(false));
+        }
         FHE.allowThis(result);
         FHE.allow(result, group.members[a]);
         FHE.allow(result, group.members[b]);
         _matches[groupId][a][b] = result;
-    }
-
-    /// @dev Branches on the public submission status only.
-    function _choiceOrFalse(Group storage group, uint256 groupId, uint256 from, uint256 to)
-        private
-        returns (ebool)
-    {
-        if (group.submittedMask & uint8(1 << from) == 0) return FHE.asEbool(false);
-        return _choices[groupId][from][to];
     }
 
     function _group(uint256 groupId) private view returns (Group storage group) {
