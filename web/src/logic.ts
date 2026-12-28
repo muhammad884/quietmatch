@@ -3,12 +3,29 @@ export function redact(text: string): string {
   return text.replace(/0x[0-9a-fA-F]{16,}/g, "[data]");
 }
 
+/** Underlying reasons of an SDK error, without hex data or boolean values. */
+export function causes(e: unknown): string {
+  const found: string[] = [];
+  let next = (e as { cause?: unknown })?.cause;
+  for (let depth = 0; next && depth < 4; depth++) {
+    const err = next as { name?: string; code?: string; message?: string; cause?: unknown };
+    const message = typeof next === "string" ? next : (err.message ?? "").split("\n")[0];
+    const line = [err.code ?? err.name, message].filter(Boolean).join(": ");
+    const safe = redact(line).replace(/\b(true|false)\b/g, "[value]").slice(0, 120);
+    if (safe && !found.includes(safe)) found.push(safe);
+    next = err.cause;
+  }
+  return found.join(" | ");
+}
+
 /** Short, safe message. Never includes addresses, handles, calldata, choices or results. */
 export function friendlyError(e: unknown): string {
   const text = (e as { shortMessage?: string })?.shortMessage ?? (e as { message?: string })?.message ?? "";
   if (/reject|denied/i.test(text)) return "Request was rejected in your wallet.";
   if (/insufficient funds/i.test(text)) return "Not enough tBNB to pay gas.";
-  return redact(text).slice(0, 180) || "Something went wrong. Please try again.";
+  const message = redact(text).slice(0, 180) || "Something went wrong. Please try again.";
+  const why = causes(e);
+  return why ? `${message} (${why})` : message;
 }
 
 /** A wallet or network change must end the session. Returns a function that removes the listeners. */

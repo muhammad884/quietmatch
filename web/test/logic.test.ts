@@ -50,3 +50,12 @@ test("app source never writes to browser storage or the console", () => {
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|console\./, file);
   }
 });
+
+
+test("error cause is shown without hex data or values", async () => {
+  const { friendlyError } = await import("../src/logic.ts");
+  const inner = new Error("fetch failed for 0x" + "ab".repeat(32) + " value true\nstack line");
+  const message = friendlyError(new Error("Encryption failed", { cause: inner }));
+  assert.match(message, /^Encryption failed \(Error: fetch failed for \[data\] value \[value\]\)$/);
+  assert.equal(friendlyError(new Error("Encryption failed")), "Encryption failed");
+});
