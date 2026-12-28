@@ -14,6 +14,7 @@ Contract `0x432fB02B752501E7fa8340cb71127ff3e01F16d4`, BNB Smart Chain testnet, 
 | Wallet switching | PASS (unit test only) | The reset rule is tested with a fake wallet, not a real one |
 | Repeated-group risk documentation | PASS | README, threat model, app warnings. The risk itself remains |
 | Real testnet verification | PASS | 23 of 23 checks ([`evidence/TESTNET.md`](../evidence/TESTNET.md)) |
+| Source verification (new contract) | PASS | Sourcify `exact_match`, deploy workflow log, 28 Dec 2026 |
 | Frontend tests | PASS (rules only) | 12 tests, typecheck and build in CI. Loading, error and success screens: NOT TESTED |
 | Lint | NOT APPLICABLE | No linter is configured |
 | Documentation accuracy | PASS (self-review) | README and threat model compared with the code and testnet run |

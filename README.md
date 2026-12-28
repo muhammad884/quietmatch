@@ -4,6 +4,7 @@
 
 - Live app: https://quietmatch.vercel.app
 - Contract address and deployment transaction: [`deployment.json`](deployment.json)
+- Source verification: Sourcify reported `exact_match` for `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` in the deploy workflow run of 28 Dec 2026
 - Threat model: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
 - Testnet evidence: [`evidence/TESTNET.md`](evidence/TESTNET.md)
 
