@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
 import { abi, CHAIN, CONTRACT, publicClient, short } from "./chain";
 import { buildLink } from "./link";
+import { countdownParts, groupStatus, memberState, remainingSeconds } from "./status";
 import { Busy, Card, CopyButton, Notice, Shield } from "./ui";
 import { friendlyError, type Session } from "./zama";
 
@@ -35,17 +36,11 @@ function useRemaining(group: Group | null) {
     return () => clearInterval(t);
   }, []);
   if (!group) return 0;
-  const now = group.chainTime + Math.floor((performance.now() - group.readAt) / 1000);
-  return Math.max(0, Number(group.deadline) - now);
+  return remainingSeconds(Number(group.deadline), group.chainTime, (performance.now() - group.readAt) / 1000);
 }
 
 function Countdown({ seconds }: { seconds: number }) {
-  const parts: [string, number][] = [
-    ["days", Math.floor(seconds / 86400)],
-    ["hours", Math.floor(seconds / 3600) % 24],
-    ["min", Math.floor(seconds / 60) % 60],
-    ["sec", seconds % 60],
-  ];
+  const parts = Object.entries(countdownParts(seconds));
   return (
     <div className="countdown">
       {parts.map(([label, value]) => (
@@ -92,7 +87,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const me = session ? group.members.findIndex((m) => isAddressEqual(m, session.account)) : -1;
   const allIn = group.count === 5;
   const expired = remaining === 0;
-  const status = group.computed ? "Computed" : expired || allIn ? "Ready to compute" : "Open";
+  const status = groupStatus(group.computed, group.count, remaining);
   const link = buildLink(window.location.origin + window.location.pathname, id, CONTRACT, CHAIN.id);
 
   async function run(task: () => Promise<void>) {
@@ -194,7 +189,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
         </div>
         <ul className="members">
           {group.members.map((m, i) => {
-            const state = group.computed ? "Completed" : group.submitted[i] ? "Submitted" : "Waiting";
+            const state = memberState(group.computed, group.submitted[i]);
             return (
               <motion.li key={m} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                 <span>
