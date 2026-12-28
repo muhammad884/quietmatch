@@ -4,6 +4,7 @@ import { getAddress, type Address } from "viem";
 import { CHAIN, CONTRACT, EXPLORER, RPC_URL, short } from "./chain";
 import CreateGroup from "./CreateGroup";
 import GroupView from "./GroupView";
+import Privacy from "./Privacy";
 import { parseGroupId, readLink } from "./link";
 import { Card, Notice, Shield } from "./ui";
 import { friendlyError, getEthereum, makeSession, type Session } from "./zama";
@@ -16,6 +17,8 @@ export default function App() {
   const [error, setError] = useState(initial.error ?? "");
   const [groupId, setGroupId] = useState<bigint | null>(initial.id ?? null);
   const [input, setInput] = useState("");
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const walletLink = `https://link.metamask.io/dapp/${window.location.host}${window.location.pathname}${window.location.search}`;
 
   // A wallet or network change drops the SDK session, permits and any decrypted result.
   useEffect(() => {
@@ -74,16 +77,24 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="bg" aria-hidden="true"><i /><i /></div>
       <header>
-        <button className="logo" onClick={() => open(null)}>Quiet<span>Match</span></button>
+        <button className="logo" onClick={() => { setShowPrivacy(false); open(null); }}>Quiet<span>Match</span></button>
         <button className="ghost" onClick={connect} disabled={connecting}>
           {session ? <><i className="dot" />{short(session.account)}</> : connecting ? "Connecting…" : "Connect wallet"}
         </button>
       </header>
       <main>
         <Notice kind="error" text={error} />
+        {!getEthereum() && (
+          <Card>
+            <p>No wallet in this browser.</p>
+            <a className="primary link" href={walletLink}>Open in MetaMask</a>
+          </Card>
+        )}
         <AnimatePresence mode="wait">
-          <motion.div key={groupId === null ? "home" : String(groupId)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-            {groupId === null ? (
+          <motion.div key={showPrivacy ? "privacy" : groupId === null ? "home" : String(groupId)} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+            {showPrivacy ? (
+              <Privacy onBack={() => setShowPrivacy(false)} />
+            ) : groupId === null ? (
               <>
                 <div className="hero">
                   <Shield />
@@ -115,6 +126,8 @@ export default function App() {
         </AnimatePresence>
       </main>
       <footer>
+        <button className="ghost" onClick={() => { setShowPrivacy(true); window.scrollTo(0, 0); }}>How privacy works</button>
+        <br />
         BNB Smart Chain testnet · <a href={`${EXPLORER}/address/${CONTRACT}`} target="_blank" rel="noreferrer">Contract</a>
       </footer>
     </MotionConfig>

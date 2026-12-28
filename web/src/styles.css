@@ -74,3 +74,17 @@ input.bad { border-color: #b3261e; }
 @keyframes flow { to { background-position: -200% 0; } }
 @keyframes drift { to { transform: translate(-30px, 40px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.steps { display: flex; list-style: none; padding: 0; margin: 0 0 14px; gap: 8px; }
+.steps li { flex: 1; text-align: center; font-size: 13px; color: var(--muted); border-top: 3px solid var(--line); padding-top: 8px; transition: border-color .3s, color .3s; }
+.steps li b { display: block; }
+.steps li.now { border-color: var(--yellow); color: var(--ink); font-weight: 600; }
+.steps li.past { border-color: var(--green); color: var(--green); }
+.addr { font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin: 12px 0; }
+.check input { margin-top: 4px; accent-color: var(--ink); }
+.flow { display: flex; gap: 12px; }
+.flow > b { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; }
+.who { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.who b { text-align: right; max-width: 55%; }
+.link { display: block; text-align: center; text-decoration: none; border-radius: 10px; color: #fff; }
+footer button { margin-bottom: 10px; }

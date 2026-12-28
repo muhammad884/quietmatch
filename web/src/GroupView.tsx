@@ -65,6 +65,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const [loadError, setLoadError] = useState("");
   const [choice, setChoice] = useState<number | null>(null); // member index, or -1 for nobody
   const [confirming, setConfirming] = useState(false);
+  const [known, setKnown] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
   const [matches, setMatches] = useState<Address[] | null>(null);
@@ -158,8 +159,18 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       setMatches(others.filter((_, i) => clear[handles[i]] === true || clear[handles[i]] === 1n));
     });
 
+  const step = group.computed ? 2 : expired || allIn ? 1 : 0;
+
   return (
     <>
+      <ol className="steps">
+        {["Submit", "Compute", "Decrypt"].map((label, i) => (
+          <li key={label} className={i === step ? "now" : i < step ? "past" : ""} aria-current={i === step ? "step" : undefined}>
+            <b>{i < step ? "✓" : i + 1}</b>
+            {label}
+          </li>
+        ))}
+      </ol>
       <Card>
         <div className="row">
           <h2>Group #{String(id)}</h2>
@@ -210,12 +221,18 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
               <>
                 <h3>Who do you want to deal with?</h3>
                 <p className="muted">Pick one member or nobody. They only learn of it if they pick you too.</p>
-                {[...group.members.map((m, i) => [i, short(m)] as const).filter(([i]) => i !== me), [-1, "Nobody"] as const].map(([i, label]) => (
+                {[...group.members.map((m, i) => [i, m as string] as const).filter(([i]) => i !== me), [-1, "Nobody"] as const].map(([i, label]) => (
                   <motion.label key={i} whileTap={{ scale: 0.98 }} className={`option ${choice === i ? "selected" : ""}`}>
                     <input type="radio" name="choice" checked={choice === i} onChange={() => { setChoice(i); setConfirming(false); }} />
-                    {label}
+                    <span className="addr">{label}</span>
                   </motion.label>
                 ))}
+                {choice !== null && choice >= 0 && (
+                  <label className="check">
+                    <input type="checkbox" checked={known} onChange={(e) => setKnown(e.target.checked)} />
+                    <span>I checked the full addresses and I know who holds each wallet. Someone controlling the other four could learn my pick.</span>
+                  </label>
+                )}
                 <AnimatePresence>
                   {confirming && (
                     <motion.p className="notice warn" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}>
@@ -223,7 +240,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                     </motion.p>
                   )}
                 </AnimatePresence>
-                <button className="primary" disabled={choice === null} onClick={() => (confirming ? submit() : setConfirming(true))}>
+                <button className="primary" disabled={choice === null || (choice >= 0 && !known)} onClick={() => (confirming ? submit() : setConfirming(true))}>
                   {confirming ? "Yes, encrypt and submit" : "Continue"}
                 </button>
               </>
