@@ -5,6 +5,7 @@
 - Live app: https://quietmatch.vercel.app
 - Contract address and deployment transaction: [`deployment.json`](deployment.json)
 - Threat model: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
+- Testnet evidence: [`evidence/TESTNET.md`](evidence/TESTNET.md)
 
 ## The problem
 In OTC trading, showing interest is itself sensitive. If a desk learns you want to deal and does not want to deal with you, you have leaked your position for nothing.
@@ -38,9 +39,14 @@ The Zama SDK caches decrypted values in the storage it is given. QuietMatch give
 
 ## What has been verified
 - 17 contract tests pass in CI. They use a cleartext mock of FHEVM, so they check logic and permissions, not real cryptography.
-- A manual run on BSC testnet (28 December 2026): two members submitted encrypted choices, matches were computed, and a member of the pair decrypted a mutual match.
+- A scripted end-to-end run on BSC testnet passed all 13 checks with real encryption and decryption. See [`evidence/TESTNET.md`](evidence/TESTNET.md) for transaction hashes. It showed:
+  - both members of a mutual pair decrypt the match;
+  - a third member and an outsider are refused that result;
+  - nobody tested, including the chooser, can decrypt a stored choice;
+  - two YES picks void that member's choices.
+- A manual run through the web app, with wallet signatures, decrypted a mutual match.
 
-Not yet verified on testnet: a failed decryption by a wallet outside the pair. Frontend code has no automated tests yet.
+Not covered: the frontend has no automated tests. The testnet run checks one group.
 
 ## Honest limitations
 - Member addresses, group creator, deadline, submission status and transaction timing are public.
