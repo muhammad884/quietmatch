@@ -28,7 +28,7 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then echo "::error::Secret DEPLOYER_PRIVATE_KEY is missing"; exit 1; fi
           if [ "$(cast chain-id --rpc-url "$RPC_URL")" != "97" ]; then echo "::error::Not BSC testnet"; exit 1; fi
-          forge create src/QuietMatch.sol:QuietMatch --rpc-url "$RPC_URL" --private-key "$KEY" --broadcast --json > result.json
+          forge create src/QuietMatch.sol:QuietMatch --rpc-url "$RPC_URL" --private-key "$KEY" --legacy --gas-price 1000000000 --broadcast --json > result.json
           ADDRESS=$(jq -r .deployedTo result.json)
           TX=$(jq -r .transactionHash result.json)
           echo "{\"chainId\":97,\"address\":\"$ADDRESS\",\"txHash\":\"$TX\"}" > deployment.json
@@ -51,4 +51,3 @@ jobs:
       - name: Verify source on Sourcify
         continue-on-error: true
         run: forge verify-contract "$ADDRESS" src/QuietMatch.sol:QuietMatch --chain 97 --verifier sourcify --watch
-        
