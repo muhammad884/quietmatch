@@ -1,0 +1,54 @@
+name: Deploy contract
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      RPC_URL: https://bsc-testnet.bnbchain.org
+      KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy to BSC testnet
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Secret DEPLOYER_PRIVATE_KEY is missing"; exit 1; fi
+          if [ "$(cast chain-id --rpc-url "$RPC_URL")" != "97" ]; then echo "::error::Not BSC testnet"; exit 1; fi
+          forge create src/QuietMatch.sol:QuietMatch --rpc-url "$RPC_URL" --private-key "$KEY" --broadcast --json > result.json
+          ADDRESS=$(jq -r .deployedTo result.json)
+          TX=$(jq -r .transactionHash result.json)
+          echo "{\"chainId\":97,\"address\":\"$ADDRESS\",\"txHash\":\"$TX\"}" > deployment.json
+          rm result.json
+          echo "ADDRESS=$ADDRESS" >> "$GITHUB_ENV"
+          {
+            echo "### QuietMatch deployed"
+            echo "Address: https://testnet.bscscan.com/address/$ADDRESS"
+            echo "Transaction: https://testnet.bscscan.com/tx/$TX"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save address to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deployment.json
+          git commit -m "Record BSC testnet deployment"
+          git push
+
+      - name: Verify source on Sourcify
+        continue-on-error: true
+        run: forge verify-contract "$ADDRESS" src/QuietMatch.sol:QuietMatch --chain 97 --verifier sourcify --watch
+        
