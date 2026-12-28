@@ -46,7 +46,10 @@ The Zama SDK caches decrypted values in the storage it is given. QuietMatch give
   - two YES picks void that member's choices.
 - A manual run through the web app, with wallet signatures, decrypted a mutual match.
 
-Not covered: the frontend has no automated tests. The testnet run checks one group.
+- The contract source is verified on Sourcify for chain 97 (`exact_match`).
+- 6 frontend tests cover invitation links, the countdown, group status and member status (`npm test --prefix web`).
+
+Not covered: screens and wallet flows have no automated tests. The testnet run checks one group.
 
 ## Honest limitations
 - Member addresses, group creator, deadline, submission status and transaction timing are public.
