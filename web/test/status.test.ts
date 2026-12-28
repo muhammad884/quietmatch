@@ -40,5 +40,6 @@ test("status: open, expired, all submitted, computed", () => {
 test("member state uses submission status only", () => {
   assert.equal(memberState(false, false), "Waiting");
   assert.equal(memberState(false, true), "Submitted");
-  assert.equal(memberState(true, false), "Completed");
+  assert.equal(memberState(true, true), "Completed");
+  assert.equal(memberState(true, false), "Did not submit");
 });

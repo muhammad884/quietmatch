@@ -18,5 +18,6 @@ export function groupStatus(computed: boolean, submittedCount: number, remaining
 }
 
 export function memberState(computed: boolean, submitted: boolean) {
-  return computed ? ("Completed" as const) : submitted ? ("Submitted" as const) : ("Waiting" as const);
+  if (submitted) return computed ? ("Completed" as const) : ("Submitted" as const);
+  return computed ? ("Did not submit" as const) : ("Waiting" as const);
 }
