@@ -38,7 +38,7 @@ The app gives the Zama SDK in-memory storage for permits, transport keys and dec
 
 ## What has been verified
 - **Logic tests** (`forge test`): a cleartext mock of FHEVM. They check rules and permissions, not real cryptography.
-- **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. Read the date and contract address in that file to see which deployment it covers.
+- **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. The run of 28 December 2026 on `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` passed all 23 checks, including distinct result handles and pair-only permissions for all ten pairs, with and without missing submissions.
 - **Frontend tests** (`npm test --prefix web`): pure rules only. Screens and wallet flows have no automated tests.
 
 ## Honest limitations

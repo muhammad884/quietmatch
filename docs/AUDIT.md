@@ -1,19 +1,26 @@
 # Privacy review
 
-Status before the CI, deployment and testnet runs of the hardened contract. This is a self-review, not an audit.
+Contract `0x432fB02B752501E7fa8340cb71127ff3e01F16d4`, BNB Smart Chain testnet, 28 December 2026. This is a self-review, not an independent audit.
 
 | Area | Status | Evidence |
 |---|---|---|
-| Independent pair handles | NOT TESTED | Fixed in code. Tests written; CI and testnet run pending |
-| Input proof validation | PASS (logic tests) | Proof reuse by another member, repeat and non-member submissions are rejected in mock tests; real proofs accepted on testnet |
-| One-choice enforcement | PASS (logic tests, old testnet run) | No branch on secret values; two, three and four YES void |
-| Pair-specific ACL | NOT TESTED | Full ten-pair matrix written; pending |
-| Unauthorized decryption prevention | NOT TESTED | Passed for the previous contract; must be rerun |
-| Missing submission handling | NOT TESTED | Changed in this revision; pending |
-| SDK cache isolation | PASS (code review only) | `MemoryStorage` for `storage` and `permitStorage`; not tested in a browser |
-| Wallet switching | PASS (unit test of the reset rule) | Not tested with a real wallet |
-| Repeated-group risk documentation | PASS | README, threat model, app warnings |
-| Real testnet verification | NOT TESTED | New deployment required |
-| Frontend tests | PASS (pure rules) | Loading, error and success screens: NOT TESTED |
+| Independent pair handles | PASS | Testnet: ten distinct handles with all members submitted and with three missing ([`evidence/TESTNET.md`](../evidence/TESTNET.md)); logic tests |
+| Input proof validation | PASS | Logic tests reject proof reuse by another wallet, repeat and non-member submissions; real proofs accepted on testnet |
+| One-choice enforcement | PASS | Logic tests for two, three and four YES; testnet check for two YES |
+| Pair-specific ACL | PASS | On-chain permission reads for all ten pairs against five members and an outsider, two groups |
+| Unauthorized decryption prevention | PASS | Sampled refusals through the relayer on testnet: third member, outsider, chooser, picked member, missing pair |
+| Missing submission handling | PASS | Testnet group with three missing members; logic tests |
+| SDK cache isolation | PASS (code review only) | `MemoryStorage` for `storage` and `permitStorage`. Not tested in a browser; library caches not audited |
+| Wallet switching | PASS (unit test only) | The reset rule is tested with a fake wallet, not a real one |
+| Repeated-group risk documentation | PASS | README, threat model, app warnings. The risk itself remains |
+| Real testnet verification | PASS | 23 of 23 checks ([`evidence/TESTNET.md`](../evidence/TESTNET.md)) |
+| Frontend tests | PASS (rules only) | 12 tests, typecheck and build in CI. Loading, error and success screens: NOT TESTED |
 | Lint | NOT APPLICABLE | No linter is configured |
-| Documentation accuracy | NOT TESTED | Recheck after the testnet run |
+| Documentation accuracy | PASS (self-review) | README and threat model compared with the code and testnet run |
+
+## Remaining weaknesses
+- Whoever controls the other four wallets in a group can learn the fifth member's pick.
+- Repeated groups with the same people allow one more test each.
+- Addresses, submission status, timing and network metadata are public.
+- A pair member can share their own result.
+- The served frontend and the Zama Protocol must be trusted. Unaudited, testnet only.
