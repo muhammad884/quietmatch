@@ -44,3 +44,10 @@ jobs:
 
       - name: Frontend tests
         run: npm test --prefix web
+
+      - name: Frontend typecheck and build
+        working-directory: web
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build
