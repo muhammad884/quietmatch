@@ -41,3 +41,6 @@ jobs:
       - name: Test
         run: forge test -vvv
         
+
+      - name: Frontend tests
+        run: npm test --prefix web
