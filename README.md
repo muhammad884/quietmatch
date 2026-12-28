@@ -1,27 +1,75 @@
 # QuietMatch
 
-Confidential deal-interest discovery for OTC trades, built on the Zama Protocol (FHEVM) for BNB Smart Chain testnet.
+**Confidential deal-interest discovery for OTC trades.** Built on the Zama Protocol (FHEVM), on BNB Smart Chain testnet.
 
-In a group of 5 wallets, each member privately picks at most one other member, or nobody.
-A pair learns it matched only if both picked each other.
+- Live app: https://quietmatch.vercel.app
+- Contract address and deployment transaction: [`deployment.json`](deployment.json)
+- Threat model: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
 
-Status: smart contract and local tests. Not yet deployed. Local tests use a cleartext mock and check logic only.
+## The problem
+In OTC trading, showing interest is itself sensitive. If a desk learns you want to deal and does not want to deal with you, you have leaked your position for nothing.
 
-## Run tests
+In a group of 5 wallets, each member privately picks at most one other member, or nobody. A pair learns it matched only if both picked each other. Other members cannot read that result.
+
+## Why public transactions are not enough
+Everything written to a public chain can be read. A normal contract would publish every pick. A commit-reveal scheme hides picks only until reveal, then exposes the one-sided ones.
+
+## Why FHE
+Fully homomorphic encryption lets the contract compare two picks while both stay encrypted. There is no reveal step for individual choices and no matching server that sees them.
+
+## How it works
+1. `createGroup` records 5 unique wallets and a deadline, and returns a public group ID.
+2. `submit`: the browser encrypts 4 booleans (one per other member). The contract counts the YES values under encryption. If there are two or more, all four become encrypted false, without reverting.
+3. `computeMatches`: after all 5 submit or after the deadline, the contract computes `AND(a picked b, b picked a)` for each of the 10 pairs. A missing submission counts as false.
+4. Each member decrypts their own 4 pair results with a wallet signature.
+
+## Who can decrypt what
+| Encrypted value | Who is allowed | Lifetime |
+|---|---|---|
+| Submitted inputs, YES count, validity flag | the contract, transient | the `submit` transaction |
+| Stored choice | the contract only | persistent |
+| "false" for a missing member | the contract, transient | the `computeMatches` transaction |
+| Pair match result | the contract and the two members of the pair | persistent |
+
+Nothing is marked publicly decryptable. The contract has no owner and no upgrade path. If two pairs both have two missing members, their results can share one handle; its value is always false, which the public submission status already shows.
+
+## Decrypted values in the browser
+The Zama SDK caches decrypted values in the storage it is given. QuietMatch gives it in-memory storage only, so nothing is written to the device's browser storage. A page reload or account change discards the session.
+
+## What has been verified
+- 17 contract tests pass in CI. They use a cleartext mock of FHEVM, so they check logic and permissions, not real cryptography.
+- A manual run on BSC testnet (28 December 2026): two members submitted encrypted choices, matches were computed, and a member of the pair decrypted a mutual match.
+
+Not yet verified on testnet: a failed decryption by a wallet outside the pair. Frontend code has no automated tests yet.
+
+## Honest limitations
+- Member addresses, group creator, deadline, submission status and transaction timing are public.
+- If you picked someone and there is no match, you know they did not pick you.
+- A member can test one person per group. New groups with the same people allow more attempts.
+- **The creator controls membership. Someone who controls the other 4 wallets in your group can learn your pick.** Only take part in groups where you know who holds each wallet.
+- FHE does not hide application metadata, such as IP addresses seen by the host, RPC provider and relayer.
+- This is testnet software and has not been audited.
+
+## Run it
+Contracts (Foundry and Node.js 22):
+
     npm install
     forge test
 
-## Encrypted handle permissions
-| Handle | Who is allowed | Lifetime |
-|---|---|---|
-| Submitted input, YES count, validity flag | this contract, transient | the `submit` transaction only |
-| Stored choice | this contract only | persistent; no member, creator or third party |
-| "false" used for a missing member | this contract, transient | the `computeMatches` transaction only |
-| Pair match result | this contract and the two members of the pair | persistent |
+Frontend:
 
-Nothing is ever marked publicly decryptable.
-If two pairs both have two missing members, their results can share one handle. That value is always false,
-which is already known from the public submission status.
+    cd web
+    npm install
+    npm run dev
 
-## Public information
-Member addresses, group creator, deadline, who has submitted, and transaction timing are public.
+Deploy: add a testnet-only `DEPLOYER_PRIVATE_KEY` as a GitHub Actions secret, then run the **Deploy contract** workflow. Never commit a private key.
+
+## Path to mainnet
+1. Independent security audit of the contract and frontend.
+2. Protection against fake-member groups, such as member consent or verified identities.
+3. Production relayer access and RPC, following Zama's mainnet requirements.
+4. Real-network tests of every permission rule, and frontend tests.
+5. Reproducible, verifiable frontend builds, since users trust the page that encrypts their choice.
+
+## Future uses
+Private secondary trades, RWA interest and business partnerships.
