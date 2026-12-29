@@ -167,6 +167,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
           </li>
         ))}
       </ol>
+      <Notice kind="info" text={loadError ? WARNINGS.stale : ""} />
       <Card>
         <div className="row">
           <h2>Group #{String(id)}</h2>
@@ -217,6 +218,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
               <>
                 <h3>Who do you want to deal with?</h3>
                 <p className="muted">Pick one member or nobody. They only learn of it if they pick you too.</p>
+                <p className="notice warn small">{WARNINGS.join}</p>
                 <p className="notice warn small">{WARNINGS.repeated}</p>
                 {[...group.members.map((m, i) => [i, m as string] as const).filter(([i]) => i !== me), [-1, "Nobody"] as const].map(([i, label]) => (
                   <motion.label key={i} whileTap={{ scale: 0.98 }} className={`option ${choice === i ? "selected" : ""}`}>

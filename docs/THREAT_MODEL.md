@@ -33,6 +33,22 @@ A proof is bound to the contract and the sender, not to a group. Another wallet 
 ## Result handles
 Each pair result has its own handle. Results for pairs with a missing member use a random operand, so they cannot share a handle with another pair.
 
+## Member consent
+There is no approval step: a creator can list any address. Listing gives the creator no decryption right and costs the listed person nothing unless they submit. Not submitting is how a member declines.
+
+An on-chain approval step was considered and not built:
+
+| Question | Answer |
+|---|---|
+| Would it stop one person controlling four wallets? | No. Those wallets can approve themselves, so the main attack stays |
+| What would it add? | A group could only become active after all five agreed, and unwanted listings would be visibly unaccepted |
+| What would it cost? | A new contract and deployment, one extra transaction per member, a new activation and deadline rule, and new tests |
+
+## Other limits
+- The deadline has no maximum. With a very distant deadline and a missing member, matches cannot be computed until then.
+- The browser app keeps SDK data in memory. We have not inspected browser storage on a device or audited what libraries cache.
+- There is no dependency lockfile, so a new build can pick up newer indirect dependencies.
+
 ## What access control cannot stop
 - A pair member knows their result and may tell anyone. Zama's ACL also lets an allowed account grant others access to that handle.
 - Zama's user-decryption delegation lets a member delegate their own access.

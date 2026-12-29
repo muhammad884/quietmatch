@@ -5,7 +5,7 @@ import { CHAIN, CONTRACT, EXPLORER, RPC_URL, short } from "./chain";
 import CreateGroup from "./CreateGroup";
 import GroupView from "./GroupView";
 import Privacy from "./Privacy";
-import { parseGroupId, readLink } from "./link";
+import { linkQuery, parseGroupId, readLink } from "./link";
 import { watchWallet } from "./logic";
 import { Card, Notice, Shield } from "./ui";
 import { friendlyError, getEthereum, makeSession, type Session } from "./zama";
@@ -19,6 +19,7 @@ export default function App() {
   const [groupId, setGroupId] = useState<bigint | null>(initial.id ?? null);
   const [input, setInput] = useState("");
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [walletNotice, setWalletNotice] = useState("");
   const walletLink = `https://link.metamask.io/dapp/${window.location.host}${window.location.pathname}${window.location.search}`;
 
   // A wallet or network change drops the SDK session, permits and any decrypted result.
@@ -27,6 +28,7 @@ export default function App() {
     if (!ethereum) return;
     const reset = () =>
       setSession((old) => {
+        if (old) setWalletNotice("Your wallet or network changed. Connect again to continue.");
         old?.sdk.terminate();
         return null;
       });
@@ -38,6 +40,7 @@ export default function App() {
     if (!ethereum) return setError("No wallet found. Open this site inside the MetaMask app browser.");
     setConnecting(true);
     setError("");
+    setWalletNotice("");
     try {
       const [account] = (await ethereum.request({ method: "eth_requestAccounts" })) as Address[];
       const chainId = `0x${CHAIN.id.toString(16)}`;
@@ -59,7 +62,7 @@ export default function App() {
 
   function open(id: bigint | null) {
     setGroupId(id);
-    window.history.replaceState(null, "", id === null ? window.location.pathname : `?group=${id}`);
+    window.history.replaceState(null, "", id === null ? window.location.pathname : linkQuery(id, CONTRACT, CHAIN.id));
   }
 
   function openTyped() {
@@ -80,6 +83,7 @@ export default function App() {
       </header>
       <main>
         <Notice kind="error" text={error} />
+        <Notice kind="info" text={walletNotice} />
         {!getEthereum() && (
           <Card>
             <p>No wallet in this browser.</p>

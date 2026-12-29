@@ -56,4 +56,6 @@ export const WARNINGS = {
   wallets: "I checked the full addresses and I know who holds each wallet. Someone controlling the other four could learn my pick.",
   repeated: "Be careful with repeated groups: each new group with the same people lets someone test one more person. Only join groups whose members you trust.",
   create: "Addresses are public on-chain. Members cannot decline being listed, but they can choose not to submit.",
+  join: "Anyone can list your address in a group. If you do not recognise every address, do not submit.",
+  stale: "Could not refresh. The information shown may be out of date.",
 };

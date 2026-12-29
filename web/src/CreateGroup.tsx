@@ -11,6 +11,7 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
   const [minutes, setMinutes] = useState(60);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
+  const [confirming, setConfirming] = useState(false);
 
   const valid = members.map((m) => isAddress(m.trim()) && m.trim() !== zeroAddress);
   const unique = new Set(members.map((m) => m.trim().toLowerCase())).size === 5;
@@ -18,6 +19,7 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
 
   async function create() {
     setError("");
+    setConfirming(false);
     try {
       const block = await publicClient.getBlock();
       const list = members.map((m) => getAddress(m.trim())) as [Address, Address, Address, Address, Address];
@@ -55,22 +57,23 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
             autoCapitalize="off"
             autoCorrect="off"
             className={m ? (valid[i] ? "ok" : "bad") : ""}
-            onChange={(e) => setMembers(members.map((x, j) => (j === i ? e.target.value : x)))}
+            onChange={(e) => { setMembers(members.map((x, j) => (j === i ? e.target.value : x))); setConfirming(false); }}
           />
         </motion.label>
       ))}
       {members.every(Boolean) && !unique && <Notice kind="error" text="Each address must be different." />}
       <label className="member-input">
         <span>Deadline</span>
-        <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+        <select value={minutes} onChange={(e) => { setMinutes(Number(e.target.value)); setConfirming(false); }}>
           <option value={15}>15 minutes</option>
           <option value={60}>1 hour</option>
           <option value={1440}>1 day</option>
           <option value={4320}>3 days</option>
         </select>
       </label>
-      <button className="primary" disabled={!ready || !!stage} onClick={create}>
-        {stage || "Create group"}
+      {confirming && <p className="notice warn">Check all five addresses. A group cannot be edited after it is created.</p>}
+      <button className="primary" disabled={!ready || !!stage} onClick={() => (confirming ? create() : setConfirming(true))}>
+        {stage || (confirming ? "Yes, create group" : "Create group")}
       </button>
       <Notice kind="error" text={error} />
     </Card>

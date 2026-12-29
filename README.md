@@ -47,8 +47,14 @@ The app gives the Zama SDK in-memory storage for permits, transport keys and dec
 - If you picked someone and there is no match, you know they did not pick you.
 - A member can test one person per group. New groups with the same people allow more attempts.
 - **The creator controls membership. Someone who controls the other 4 wallets in your group can learn your pick.** Only take part in groups where you know who holds each wallet.
+- Anyone can list your address in a group. There is no approval step; not submitting is how you decline.
 - FHE does not hide application metadata, such as IP addresses seen by the host, RPC provider and relayer.
 - This is testnet software and has not been audited.
+
+## Architecture
+- **Contract** (`src/QuietMatch.sol`): group rules, encrypted one-choice check, ten encrypted pair results and their access list.
+- **Browser app** (`web/`): encrypts the choice with the Zama SDK, sends the transaction through the wallet, decrypts after a wallet signature. No backend or database of our own.
+- **Zama Protocol**: performs the encrypted computation and authorises decryption through its relayer.
 
 ## Run it
 Contracts (Foundry and Node.js 22):

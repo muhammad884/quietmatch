@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildLink, parseGroupId, readLink } from "../src/link.ts";
+import { buildLink, linkQuery, parseGroupId, readLink } from "../src/link.ts";
 import { countdownParts, groupStatus, memberState, remainingSeconds } from "../src/status.ts";
 
 const contract = "0xADfc56dE0dB387aA1759C46649AAf48bc792Ff24";
@@ -42,4 +42,10 @@ test("member state uses submission status only", () => {
   assert.equal(memberState(false, true), "Submitted");
   assert.equal(memberState(true, true), "Completed");
   assert.equal(memberState(true, false), "Did not submit");
+});
+
+test("the address bar query passes the same checks as an invitation link", () => {
+  const query = linkQuery(4n, contract, 97);
+  assert.equal(readLink(query, contract, 97).id, 4n);
+  assert.ok(readLink(query, "0x0000000000000000000000000000000000000001", 97).error);
 });

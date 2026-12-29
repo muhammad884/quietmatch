@@ -4,8 +4,12 @@ export function parseGroupId(input: string): bigint | null {
   return BigInt(input);
 }
 
+export function linkQuery(id: bigint, contract: string, chainId: number): string {
+  return `?group=${id}&contract=${contract}&chain=${chainId}`;
+}
+
 export function buildLink(base: string, id: bigint, contract: string, chainId: number): string {
-  return `${base}?group=${id}&contract=${contract}&chain=${chainId}`;
+  return base + linkQuery(id, contract, chainId);
 }
 
 export function readLink(search: string, contract: string, chainId: number): { id?: bigint; error?: string } {

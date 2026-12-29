@@ -47,6 +47,8 @@ export default function Privacy({ onBack }: { onBack: () => void }) {
         <p>If you picked someone and there is no match, you know they did not pick you.</p>
         <p>Someone who controls the other four wallets in a group can learn your pick. Only take part when you know who holds each wallet.</p>
         <p>Each new group with the same people lets someone test one more person.</p>
+        <p>Anyone can create a group and list your address. Not submitting is how you decline.</p>
+        <p>Encryption does not stop one person from controlling several wallets.</p>
         <p className="muted">Network services can see IP addresses and requests. This is unaudited testnet software.</p>
         <button className="primary" onClick={onBack}>Back</button>
       </Card>
