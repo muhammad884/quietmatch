@@ -19,6 +19,18 @@ Contract `0x432fB02B752501E7fa8340cb71127ff3e01F16d4`, BNB Smart Chain testnet, 
 | Create group | No confirmation step | LOW | Added |
 | Deadline | No maximum | LOW | Documented |
 
+## Static analysis and fuzz tests
+Slither 0.11.3, run in GitHub Actions on 29 December 2026 (**Slither** workflow), with dependencies and tests filtered out. 11 results: none High, 5 Medium, 6 Low. The triage below is our own review.
+
+| Detector | Count | Assessment |
+|---|---|---|
+| `uninitialized-local` (Medium) | 1 | False positive: the `picked` array is filled by the loop before it is read |
+| `unused-return` (Medium) | 4 | False positive: the return value of `FHE.allow` / `FHE.allowThis` is not needed here |
+| `reentrancy-benign`, `reentrancy-events` (Low) | 3 | Accepted: the calls go to the Zama Protocol contracts set by the library configuration, and the repeat guards (`submittedMask`, `computed`) are written before them |
+| `timestamp` (Low) | 3 | Accepted: a validator can shift block time slightly, which only matters right at a deadline |
+
+Fuzz tests (`test/QuietMatch.fuzz.t.sol`): two properties, configured for 200 runs each, compare all ten pair results and their permissions with a plain reference model, including ballots with several YES values. They passed with `forge test` in GitHub Actions. They run on the cleartext FHEVM mock, so they do not test real cryptography.
+
 ## Acceptance criteria
 | Requirement | Status | Evidence |
 |---|---|---|

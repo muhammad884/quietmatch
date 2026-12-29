@@ -39,6 +39,8 @@ The app gives the Zama SDK in-memory storage for permits, transport keys and dec
 
 ## What has been verified
 - **Logic tests** (`forge test`): a cleartext mock of FHEVM. They check rules and permissions, not real cryptography.
+- **Fuzz tests** (`test/QuietMatch.fuzz.t.sol`): randomised ballots checked against a reference model, on the same mock.
+- **Static analysis** (**Slither** workflow): no High findings; the Medium and Low findings are reviewed in [`docs/AUDIT.md`](docs/AUDIT.md). This is not an independent audit.
 - **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. The run of 28 December 2026 on `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` passed all 23 checks, including distinct result handles and pair-only permissions for all ten pairs, with and without missing submissions.
 - **Frontend rule tests** (`npm test --prefix web`): pure functions only.
 - **Screen tests** (`web/ui`, **Website screen tests** workflow): the built app in a browser with a fake wallet and a mocked chain. They cover wallet changes, rejections, invitations and confirmations. They do not test real encryption, a successful decryption or a real wallet.
