@@ -27,7 +27,14 @@ export async function mockNetwork(context: BrowserContext, state: Chain) {
     if (method === "eth_getBlockByNumber")
       return { result: { number: "0x64", hash: `0x${"ab".repeat(32)}`, timestamp: `0x${now.toString(16)}`, transactions: [] } };
     if (method === "eth_call") {
-      const { functionName, args } = decodeFunctionData({ abi, data: params[0].data });
+      let call;
+      try {
+        call = decodeFunctionData({ abi, data: params[0].data });
+      } catch {
+        // The SDK also reads Zama protocol contracts (for example getVersion). They are not mocked.
+        return { error: { code: 3, message: "execution reverted" } };
+      }
+      const { functionName, args } = call;
       if (args[0] !== 1n) return { error: { code: 3, message: "execution reverted" } };
       if (functionName === "getGroup") {
         const deadline = BigInt(state.expired ? now - 10 : now + 3600);
