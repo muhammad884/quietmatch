@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RPC_URL: https://bsc-testnet.bnbchain.org
-      KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,7 +23,12 @@ jobs:
       - name: Install packages
         run: npm install --no-audit --no-fund
 
+      - name: Test before deploying
+        run: forge test
+
       - name: Deploy to BSC testnet
+        env:
+          KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
         run: |
           if [ -z "$KEY" ]; then echo "::error::Secret DEPLOYER_PRIVATE_KEY is missing"; exit 1; fi
           if [ "$(cast chain-id --rpc-url "$RPC_URL")" != "97" ]; then echo "::error::Not BSC testnet"; exit 1; fi
