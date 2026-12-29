@@ -30,15 +30,16 @@ Contract `0x432fB02B752501E7fa8340cb71127ff3e01F16d4`, BNB Smart Chain testnet, 
 | Missing submission privacy | PASS | Testnet group with three missing members |
 | Input proof authorization | PASS | Code review and mock tests. A stolen proof was not tried on testnet |
 | Replay protection | PASS | Mock tests for repeat submission and repeat computation |
-| Wallet session isolation | NOT TESTED | Only the reset rule has a unit test; screens with a real wallet switch are untested |
-| Browser storage behavior | NOT TESTED | Code review only: the app uses in-memory SDK storage |
+| Wallet session isolation | PASS (fake wallet) | Screen tests: account, chain and disconnect events end the session, clear the choice and re-check membership. Not tried with a real wallet. Clearing an already decrypted result is not tested |
+| Browser storage behavior | NOT TESTED | No inspection in a browser. Source review of the app and of `@zama-fhe/sdk` 3.10.0: decrypted values, permits and the transport key go to the storage the app supplies, which is memory only. `@fhevm/sdk` was not reviewed |
 | Member consent | PASS (limitation documented) | Not implemented; see the threat model |
 | Repeated-group probing | PASS | Threat model and app warnings. The risk remains |
-| Mobile usability | PASS (limited) | Manual use on one Android phone |
+| Mobile usability | PASS (limited) | Manual use on one Android phone; screen test at 360px on the group screen |
+| Frontend error handling | PASS (partly) | Screen tests: rejected connection and transaction, unknown group, wrong invitation, failed refresh, failed decryption. Encryption failure and relayer errors: NOT TESTED |
+| Successful decryption screen | NOT TESTED (automated) | Seen manually on the website; the screen tests block the relayer |
 | Documentation accuracy | PASS (self-review) | Compared with the code |
 | Testnet deployment | PASS | 23 of 23 checks; Sourcify `exact_match`; one manual mutual match on the website |
 
 ## Not built
 - Dashboard of your groups and invitations, and showing the group creator: both need event-log lookups.
-- Automated screen and wallet tests.
 - Lint: no linter is configured.

@@ -35,12 +35,13 @@ Fully homomorphic encryption lets the contract compare two picks while both stay
 The contract marks nothing publicly decryptable. It has no owner and no upgrade path. Every pair result has its own handle, including pairs with missing members, which are encrypted false. A pair member already knows their result and could choose to share it. Details: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 ## Decrypted values in the browser
-The app gives the Zama SDK in-memory storage for permits, transport keys and decrypted values, and the app code writes nothing to browser storage. A page reload or wallet change discards the session. We have not audited what the underlying libraries may cache, or tested storage in a real browser.
+The app gives the Zama SDK in-memory storage for permits, transport keys and decrypted values, and the app code writes nothing to browser storage. A page reload or wallet change discards the session. The source of `@zama-fhe/sdk` 3.10.0 shows it uses the storage the app supplies. We have not reviewed the lower-level `@fhevm/sdk`, or inspected storage in a real browser.
 
 ## What has been verified
 - **Logic tests** (`forge test`): a cleartext mock of FHEVM. They check rules and permissions, not real cryptography.
 - **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. The run of 28 December 2026 on `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` passed all 23 checks, including distinct result handles and pair-only permissions for all ten pairs, with and without missing submissions.
-- **Frontend tests** (`npm test --prefix web`): pure rules only. Screens and wallet flows have no automated tests.
+- **Frontend rule tests** (`npm test --prefix web`): pure functions only.
+- **Screen tests** (`web/ui`, **Website screen tests** workflow): the built app in a browser with a fake wallet and a mocked chain. They cover wallet changes, rejections, invitations and confirmations. They do not test real encryption, a successful decryption or a real wallet.
 
 ## Honest limitations
 - Member addresses, group creator, deadline, submission status and transaction timing are public.

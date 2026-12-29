@@ -46,7 +46,7 @@ An on-chain approval step was considered and not built:
 
 ## Other limits
 - The deadline has no maximum. With a very distant deadline and a missing member, matches cannot be computed until then.
-- The browser app keeps SDK data in memory. We have not inspected browser storage on a device or audited what libraries cache.
+- The browser app keeps SDK data in memory. This follows from the app code and the `@zama-fhe/sdk` 3.10.0 source. We have not inspected browser storage on a device or reviewed `@fhevm/sdk`.
 - There is no dependency lockfile, so a new build can pick up newer indirect dependencies.
 
 ## What access control cannot stop
