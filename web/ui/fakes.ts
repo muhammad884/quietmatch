@@ -64,7 +64,9 @@ export async function fakeWallet(page: Page, account: string, options: { rejectC
       const wallet = {
         account,
         sent: 0,
-        emit(event: string, value?: unknown) {
+        emit(event: string) {
+          // Same payloads as a real EIP-1193 wallet; the SDK reads them.
+          const value = event === "accountsChanged" ? [wallet.account] : event === "chainChanged" ? "0x38" : { code: 4900 };
           [...(listeners[event] ?? [])].forEach((f) => f(value));
         },
         on(event: string, f: (value?: unknown) => void) {
