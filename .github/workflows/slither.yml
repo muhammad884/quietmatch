@@ -1,0 +1,45 @@
+name: Slither
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install packages
+        run: |
+          npm install --no-audit --no-fund
+          pip install slither-analyzer==0.11.3
+      - name: Run Slither
+        run: |
+          set +e
+          slither . --filter-paths "node_modules|test" --checklist --fail-none > slither.md 2> slither.log
+          code=$?
+          {
+            echo "## Slither report (exit code $code)"
+            cat slither.md
+            echo '```'
+            tail -n 30 slither.log
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slither-report
+          path: |
+            slither.md
+            slither.log
+            
