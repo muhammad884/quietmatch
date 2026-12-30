@@ -82,7 +82,9 @@ function actor(key) {
 
 async function decrypt(who, handle, contractAddress = CFG.address) {
   const clear = await retry(() => who.sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress }]));
-  return clear[handle];
+  const value = clear[handle];
+  console.log(`      decrypted (${typeof value}): ${value}`);
+  return typeof value === "boolean" || value === undefined ? value : BigInt(value);
 }
 
 async function send(who, label, address, contractAbi, functionName, args = []) {
