@@ -212,10 +212,13 @@ contract QuietSettle is ZamaBscConfig {
         _move(x, y, FHE.asEuint64(fill), FHE.mul(price, FHE.asEuint64(fill)));
 
         price = FHE.select(ok, price, FHE.asEuint64(0));
-        _trades[id][a][b] = Trade(ok, fill, price);
-        _share(ebool.unwrap(ok), g.members[a], g.members[b]);
-        _share(euint32.unwrap(fill), g.members[a], g.members[b]);
-        _share(euint64.unwrap(price), g.members[a], g.members[b]);
+        Trade memory result = Trade(ok, fill, price);
+        _trades[id][a][b] = result;
+        _share(result, g.members[a]);
+        _share(result, g.members[b]);
+        FHE.allowThis(result.matched);
+        FHE.allowThis(result.fill);
+        FHE.allowThis(result.price);
     }
 
     function _isMatch(Trader storage x, Trader storage y, uint256 a, uint256 b) private returns (ebool) {
@@ -244,10 +247,10 @@ contract QuietSettle is ZamaBscConfig {
         FHE.allowThis(value);
     }
 
-    function _share(bytes32 handle, address a, address b) private {
-        FHE.allowThis(ebool.wrap(handle));
-        FHE.allow(ebool.wrap(handle), a);
-        FHE.allow(ebool.wrap(handle), b);
+    function _share(Trade memory result, address account) private {
+        FHE.allow(result.matched, account);
+        FHE.allow(result.fill, account);
+        FHE.allow(result.price, account);
     }
 
     function _group(uint256 id) private view returns (Group storage g) {
