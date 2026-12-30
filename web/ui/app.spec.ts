@@ -34,6 +34,11 @@ test("submitting needs the address check and a second confirmation", async ({ pa
   await page.getByRole("radio").first().check();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("checkbox").check();
+  // A side and a price are also required.
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await page.getByRole("radio", { name: "I want to buy" }).check();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await page.getByLabel(/price you pay/).fill("100");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Your choice cannot be changed after you submit.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Yes, encrypt and submit" })).toBeVisible();

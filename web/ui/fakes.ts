@@ -8,6 +8,7 @@ export const OUTSIDER = `0x${"9".repeat(40)}`;
 
 const abi = parseAbi([
   "function getGroup(uint256 groupId) view returns (address[5] members, uint64 deadline, uint8 submittedCount, bool computed)",
+  "function getAsset(uint256 groupId) view returns (string)",
   "function hasSubmitted(uint256 groupId, address member) view returns (bool)",
   "function getMatch(uint256 groupId, address a, address b) view returns (bytes32)",
 ]);
@@ -41,6 +42,7 @@ export async function mockNetwork(context: BrowserContext, state: Chain) {
         const count = state.submitted.filter(Boolean).length;
         return { result: encodeFunctionResult({ abi, functionName, result: [MEMBERS as any, deadline, count, state.computed] }) };
       }
+      if (functionName === "getAsset") return { result: encodeFunctionResult({ abi, functionName, result: "BTC/USDT" }) };
       if (functionName === "hasSubmitted") {
         const i = MEMBERS.findIndex((m) => m === String(args[1]).toLowerCase());
         return { result: encodeFunctionResult({ abi, functionName, result: state.submitted[i] }) };
