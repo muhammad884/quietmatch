@@ -9,6 +9,8 @@ import {QuietSettle, IConfidentialToken} from "../src/QuietSettle.sol";
 import {ConfidentialTestToken} from "../src/ConfidentialTestToken.sol";
 
 /// @dev Cleartext mock: checks the money arithmetic and rules, not real cryptography.
+/// Isolation makes every call its own transaction, as on chain, so HCU limits apply per call.
+/// forge-config: default.isolate = true
 contract QuietSettleTest is TestFhevm {
     using LibEncryptedInput for EncryptedInput;
 
@@ -59,11 +61,16 @@ contract QuietSettleTest is TestFhevm {
         qs.submit(id, c, side, limit, size, proof);
     }
 
+    /// @dev Three pairs per transaction keeps one call under the FHE computation limit.
+    function _settle(uint256 batches) internal {
+        for (uint256 i = 0; i < batches; i++) qs.settle(id, 3);
+    }
+
     function _run(uint32 bid, uint32 buySize, uint32 ask, uint32 sellSize) internal {
         _submit(0, 1, true, bid, buySize);
         _submit(1, 0, false, ask, sellSize);
         for (uint256 i = 2; i < 5; i++) _submit(i, NOBODY, false, 0, 0);
-        qs.settle(id, 10);
+        _settle(4);
         for (uint256 i = 0; i < 5; i++) {
             vm.prank(who[i]);
             qs.withdraw(id);
@@ -101,7 +108,7 @@ contract QuietSettleTest is TestFhevm {
 
     function test_cannotWithdrawBeforeAllPairsSettle() public {
         for (uint256 i = 0; i < 5; i++) _submit(i, NOBODY, false, 0, 0);
-        qs.settle(id, 9);
+        _settle(3);
         vm.prank(who[0]);
         vm.expectRevert(QuietSettle.NotSettled.selector);
         qs.withdraw(id);
