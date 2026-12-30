@@ -52,6 +52,8 @@ contract QuietMatchFuzzTest is TestFhevm {
     }
 
     uint256 internal terms;
+    externalEbool internal side;
+    externalEuint32 internal limit;
 
     function _buys(uint256 i) internal view returns (bool) {
         return (terms >> i) & 1 == 1;
