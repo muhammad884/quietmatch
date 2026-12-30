@@ -32,12 +32,17 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then echo "::error::Secret DEPLOYER_PRIVATE_KEY is missing"; exit 1; fi
           if [ "$(cast chain-id --rpc-url "$RPC_URL")" != "97" ]; then echo "::error::Not BSC testnet"; exit 1; fi
+          set -eo pipefail
+          # Explicit nonces: the public RPC can lag right after a transaction.
+          NONCE=$(cast nonce "$(cast wallet address --private-key "$KEY")" --rpc-url "$RPC_URL" --block pending)
           deploy() {
-            forge create "$1" --rpc-url "$RPC_URL" --private-key "$KEY" --legacy --gas-price 1000000000 --broadcast --json "${@:2}" | jq -r .deployedTo
+            local nonce=$1 target=$2
+            shift 2
+            forge create "$target" --rpc-url "$RPC_URL" --private-key "$KEY" --legacy --gas-price 1000000000 --nonce "$nonce" --broadcast --json "$@" | jq -er .deployedTo
           }
-          BASE=$(deploy src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tBTC)
-          QUOTE=$(deploy src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tUSD)
-          ADDRESS=$(deploy src/QuietSettle.sol:QuietSettle --constructor-args "$BASE" "$QUOTE")
+          BASE=$(deploy "$NONCE" src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tBTC)
+          QUOTE=$(deploy $((NONCE + 1)) src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tUSD)
+          ADDRESS=$(deploy $((NONCE + 2)) src/QuietSettle.sol:QuietSettle --constructor-args "$BASE" "$QUOTE")
           echo "{\"chainId\":97,\"address\":\"$ADDRESS\",\"base\":\"$BASE\",\"quote\":\"$QUOTE\"}" > settlement.json
           {
             echo "### QuietSettle deployed"
