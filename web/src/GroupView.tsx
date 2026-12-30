@@ -13,20 +13,22 @@ type Group = {
   deadline: bigint;
   count: number;
   computed: boolean;
+  asset: string;
   submitted: boolean[];
   chainTime: number;
   readAt: number;
 };
 
 async function readGroup(id: bigint): Promise<Group> {
-  const [[members, deadline, count, computed], block] = await Promise.all([
+  const [[members, deadline, count, computed], block, asset] = await Promise.all([
     publicClient.readContract({ address: CONTRACT, abi, functionName: "getGroup", args: [id] }),
     publicClient.getBlock(),
+    publicClient.readContract({ address: CONTRACT, abi, functionName: "getAsset", args: [id] }),
   ]);
   const submitted = await Promise.all(
     members.map((m) => publicClient.readContract({ address: CONTRACT, abi, functionName: "hasSubmitted", args: [id, m] })),
   );
-  return { members, deadline, count, computed, submitted: [...submitted], chainTime: Number(block.timestamp), readAt: performance.now() };
+  return { members, deadline, count, computed, asset, submitted: [...submitted], chainTime: Number(block.timestamp), readAt: performance.now() };
 }
 
 /** Seconds left, based on the latest block time. The device clock is only used to measure elapsed time. */
@@ -62,6 +64,8 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const [choice, setChoice] = useState<number | null>(null); // member index, or -1 for nobody
   const [confirming, setConfirming] = useState(false);
   const [known, setKnown] = useState(false);
+  const [buy, setBuy] = useState<boolean | null>(null);
+  const [price, setPrice] = useState("");
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
   const [matches, setMatches] = useState<Address[] | null>(null);
@@ -91,6 +95,9 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const status = groupStatus(group.computed, group.count, remaining);
   const link = buildLink(window.location.origin + window.location.pathname, id, CONTRACT, CHAIN.id);
 
+  const priceOk = /^[1-9][0-9]{0,9}$/.test(price) && Number(price) <= 4294967295;
+  const termsReady = choice === -1 || (buy !== null && priceOk);
+
   async function run(task: () => Promise<void>) {
     setError("");
     try {
@@ -116,7 +123,11 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       setStage("Encrypting your choice on this device…");
       const others = group.members.map((_, i) => i).filter((i) => i !== me);
       const { encryptedValues, inputProof } = await session.sdk.encrypt({
-        values: others.map((i) => ({ type: "ebool" as const, value: i === choice })),
+        values: [
+          ...others.map((i) => ({ type: "ebool" as const, value: i === choice })),
+          { type: "ebool" as const, value: choice !== -1 && buy === true },
+          { type: "euint32" as const, value: choice === -1 ? 0n : BigInt(price) },
+        ],
         contractAddress: CONTRACT,
         userAddress: session.account,
       });
@@ -125,10 +136,18 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
         address: CONTRACT,
         abi,
         functionName: "submit",
-        args: [id, encryptedValues as unknown as [Hex, Hex, Hex, Hex], inputProof],
+        args: [
+          id,
+          encryptedValues.slice(0, 4) as unknown as [Hex, Hex, Hex, Hex],
+          encryptedValues[4] as Hex,
+          encryptedValues[5] as Hex,
+          inputProof,
+        ],
       });
       await confirmTx(hash);
       setChoice(null);
+      setBuy(null);
+      setPrice("");
     });
 
   const compute = () =>
@@ -170,7 +189,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       <Notice kind="info" text={loadError ? WARNINGS.stale : ""} />
       <Card>
         <div className="row">
-          <h2>Group #{String(id)}</h2>
+          <h2>Group #{String(id)} · {group.asset}</h2>
           <motion.span key={status} className={`badge ${group.computed ? "done" : ""}`} initial={{ scale: 0.85 }} animate={{ scale: 1 }}>
             {status}
           </motion.span>
@@ -227,6 +246,20 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                   </motion.label>
                 ))}
                 {choice !== null && choice >= 0 && (
+                  <>
+                    {[true, false].map((side) => (
+                      <label key={String(side)} className={`option ${buy === side ? "selected" : ""}`}>
+                        <input type="radio" name="side" checked={buy === side} onChange={() => { setBuy(side); setConfirming(false); }} />
+                        <span>{side ? "I want to buy" : "I want to sell"}</span>
+                      </label>
+                    ))}
+                    <label className="member-input">
+                      <span>{buy === false ? "Minimum price you accept" : "Maximum price you pay"} (whole number, encrypted)</span>
+                      <input inputMode="numeric" value={price} onChange={(e) => { setPrice(e.target.value.trim()); setConfirming(false); }} />
+                    </label>
+                  </>
+                )}
+                {choice !== null && choice >= 0 && (
                   <label className="check">
                     <input type="checkbox" checked={known} onChange={(e) => setKnown(e.target.checked)} />
                     <span>{WARNINGS.wallets}</span>
@@ -239,7 +272,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                     </motion.p>
                   )}
                 </AnimatePresence>
-                <button className="primary" disabled={choice === null || (choice >= 0 && !known)} onClick={() => (confirming ? submit() : setConfirming(true))}>
+                <button className="primary" disabled={choice === null || !termsReady || (choice >= 0 && !known)} onClick={() => (confirming ? submit() : setConfirming(true))}>
                   {confirming ? "Yes, encrypt and submit" : "Continue"}
                 </button>
               </>
@@ -267,7 +300,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                     </p>
                   ))
                 ) : (
-                  <p>No mutual match.</p>
+                  <p>No match. The pick was not mutual, or the side or price did not fit.</p>
                 )}
               </motion.div>
             )}

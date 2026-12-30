@@ -4,14 +4,14 @@
 
 - Live app: https://quietmatch.vercel.app
 - Contract address and deployment transaction: [`deployment.json`](deployment.json)
-- Source verification: Sourcify reported `exact_match` for `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` in the deploy workflow run of 28 Dec 2026
+- Testnet contract: [`0x78F05c38091697AfDd395Ac71afd1b6A7f26f8f`](https://testnet.bscscan.com/address/0x78F05c38091697AfDd395Ac71afd1b6A7f26f8f)
 - Threat model: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
 - Testnet evidence: [`evidence/TESTNET.md`](evidence/TESTNET.md)
 
 ## The problem
 In OTC trading, showing interest is itself sensitive. If a desk learns you want to deal and does not want to deal with you, you have leaked your position for nothing.
 
-In a group of 5 wallets, each member privately picks at most one other member, or nobody. A pair learns it matched only if both picked each other. Other members cannot read that result.
+In a group of 5 wallets trading one public asset, each member privately picks at most one other member, or nobody, with a side (buy or sell) and a limit price. A pair matches only if both picked each other, they take opposite sides, and the buyer’s maximum is at least the seller’s minimum. Other members cannot read that result.
 
 ## Why public transactions are not enough
 Everything written to a public chain can be read. A normal contract would publish every pick. A commit-reveal scheme hides picks only until reveal, then exposes the one-sided ones.
@@ -20,16 +20,16 @@ Everything written to a public chain can be read. A normal contract would publis
 Fully homomorphic encryption lets the contract compare two picks while both stay encrypted. There is no reveal step for individual choices and no matching server that sees them.
 
 ## How it works
-1. `createGroup` records 5 unique wallets and a deadline, and returns a public group ID.
-2. `submit`: the browser encrypts 4 booleans (one per other member). The contract counts the YES values under encryption. If there are two or more, all four become encrypted false, without reverting.
-3. `computeMatches`: after all 5 submit or after the deadline, the contract computes `AND(a picked b, b picked a)` for each of the 10 pairs. A missing submission counts as false.
+1. `createGroup` records 5 unique wallets, a deadline and a public asset label, and returns a public group ID.
+2. `submit`: the browser encrypts 4 booleans (one per other member), the side and a whole-number limit price. If two or more booleans are YES, all four become encrypted false, without reverting.
+3. `computeMatches`: after all 5 submit or after the deadline, the contract checks each of the 10 pairs under encryption: mutual pick, opposite sides, and seller’s minimum ≤ buyer’s maximum. A missing submission counts as false.
 4. Each member decrypts their own 4 pair results with a wallet signature.
 
 ## Who can decrypt what
 | Encrypted value | Who is allowed | Lifetime |
 |---|---|---|
 | Submitted inputs, YES count, validity flag, helper values | the contract, transient | cleared when the transaction ends |
-| Stored choice | the contract only | persistent |
+| Stored choice, side and price | the contract only | persistent |
 | Pair match result | the contract and the two members of the pair | persistent |
 
 The contract marks nothing publicly decryptable. It has no owner and no upgrade path. Every pair result has its own handle, including pairs with missing members, which are encrypted false. A pair member already knows their result and could choose to share it. Details: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
@@ -41,13 +41,15 @@ The app gives the Zama SDK in-memory storage for permits, transport keys and dec
 - **Logic tests** (`forge test`): a cleartext mock of FHEVM. They check rules and permissions, not real cryptography.
 - **Fuzz tests** (`test/QuietMatch.fuzz.t.sol`): randomised ballots checked against a reference model, on the same mock.
 - **Static analysis** (**Slither** workflow): no High findings; the Medium and Low findings are reviewed in [`docs/AUDIT.md`](docs/AUDIT.md). This is not an independent audit.
-- **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. The run of 28 December 2026 on `0x432fB02B752501E7fa8340cb71127ff3e01F16d4` passed all 23 checks, including distinct result handles and pair-only permissions for all ten pairs, with and without missing submissions.
+- **Testnet run** ([`evidence/TESTNET.md`](evidence/TESTNET.md)): real encryption, decryption and on-chain permissions. The run of 30 December 2026 on `0x78F05c38091697AfDd395Ac71afd1b6A7f26f8f` passed, including a price gap that must not match, distinct result handles and pair-only permissions for all ten pairs, with and without missing submissions.
 - **Frontend rule tests** (`npm test --prefix web`): pure functions only.
-- **Screen tests** (`web/ui`, **Website screen tests** workflow): the built app in a browser with a fake wallet and a mocked chain. They cover wallet changes, rejections, invitations and confirmations. They do not test real encryption, a successful decryption or a real wallet.
+- **Screen tests** (`web/ui`, **Website screen tests** workflow): the built app in a browser with a fake wallet and a mocked chain. They were written for the earlier version without side and price and have not yet been updated.
 
 ## Honest limitations
 - Member addresses, group creator, deadline, submission status and transaction timing are public.
-- If you picked someone and there is no match, you know they did not pick you.
+- If there is no match, you cannot tell whether the pick was not mutual or the side or price did not fit. A match tells you the other side’s limit is compatible with yours.
+- Repeated groups can be used to probe a counterparty’s price limit.
+- The app matches interest only. It does not agree a trade price or settle the trade.
 - A member can test one person per group. New groups with the same people allow more attempts.
 - **The creator controls membership. Someone who controls the other 4 wallets in your group can learn your pick.** Only take part in groups where you know who holds each wallet.
 - Anyone can list your address in a group. There is no approval step; not submitting is how you decline.

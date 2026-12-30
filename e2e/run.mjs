@@ -16,11 +16,11 @@ const CONTRACT = JSON.parse(readFileSync(new URL("../deployment.json", import.me
 const GAS_PRICE = parseGwei("1");
 
 const abi = parseAbi([
-  "function createGroup(address[5] members, uint64 deadline) returns (uint256)",
-  "function submit(uint256 groupId, bytes32[4] choices, bytes inputProof)",
+  "function createGroup(address[5] members, uint64 deadline, string asset) returns (uint256)",
+  "function submit(uint256 groupId, bytes32[4] choices, bytes32 isBuy, bytes32 price, bytes inputProof)",
   "function computeMatches(uint256 groupId)",
   "function getMatch(uint256 groupId, address a, address b) view returns (bytes32)",
-  "event GroupCreated(uint256 indexed groupId, address indexed creator, address[5] members, uint64 deadline)",
+  "event GroupCreated(uint256 indexed groupId, address indexed creator, address[5] members, uint64 deadline, string asset)",
 ]);
 const aclAbi = parseAbi([
   "function persistAllowed(bytes32 handle, address account) view returns (bool)",
@@ -107,14 +107,14 @@ async function main() {
   const outsider = actor(generatePrivateKey());
 
   for (let i = 0; i < 5; i++) {
-    const hash = await funder.wallet.sendTransaction({ to: members[i].address, value: parseEther("0.004"), gasPrice: GAS_PRICE });
+    const hash = await funder.wallet.sendTransaction({ to: members[i].address, value: parseEther("0.006"), gasPrice: GAS_PRICE });
     await wait(`fund member ${i}`, hash);
   }
 
   const block = await publicClient.getBlock();
   const createHash = await funder.wallet.writeContract({
     address: CONTRACT, abi, functionName: "createGroup", gasPrice: GAS_PRICE,
-    args: [members.map((m) => m.address), block.timestamp + 3600n],
+    args: [members.map((m) => m.address), block.timestamp + 3600n, "BTC/USDT"],
   });
   const created = await wait("createGroup", createHash);
   const groupId = parseEventLogs({ abi, eventName: "GroupCreated", logs: created.logs })[0].args.groupId;
@@ -163,7 +163,7 @@ async function main() {
   const deadline = before.timestamp + 240n;
   const createB = await funder.wallet.writeContract({
     address: CONTRACT, abi, functionName: "createGroup", gasPrice: GAS_PRICE,
-    args: [members.map((m) => m.address), deadline],
+    args: [members.map((m) => m.address), deadline, "BTC/USDT"],
   });
   const createdB = await wait("createGroup B (missing members)", createB);
   const groupB = parseEventLogs({ abi, eventName: "GroupCreated", logs: createdB.logs })[0].args.groupId;
@@ -180,7 +180,28 @@ async function main() {
   await expectDenied("group B: member 4 cannot decrypt the missing pair (2,3)", members[4], handles["2-3"]);
   await expectDenied("group B: member 0 cannot decrypt the missing pair (2,3)", members[0], handles["2-3"]);
 
-  return `${groupId} and ${groupB}`;
+  // Group C: 0 and 1 pick each other, but the buyer's maximum (99) is below the seller's minimum (100).
+  const deadlineC = (await publicClient.getBlock()).timestamp + 240n;
+  const createC = await funder.wallet.writeContract({
+    address: CONTRACT, abi, functionName: "createGroup", gasPrice: GAS_PRICE,
+    args: [members.map((m) => m.address), deadlineC, "BTC/USDT"],
+  });
+  const createdC = await wait("createGroup C (price gap)", createC);
+  const groupC = parseEventLogs({ abi, eventName: "GroupCreated", logs: createdC.logs })[0].args.groupId;
+  await submit(members, 0, groupC, [1], "submit C member 0", 99n);
+  await submit(members, 1, groupC, [0], "submit C member 1", 100n);
+  console.log("Waiting for the group C deadline…");
+  while ((await retry(() => publicClient.getBlock())).timestamp <= deadlineC) await sleep(10000);
+  const computeC = await retry(() =>
+    funder.wallet.writeContract({ address: CONTRACT, abi, functionName: "computeMatches", gasPrice: GAS_PRICE, args: [groupC] }),
+  );
+  await wait("computeMatches C", computeC);
+  const pairC = await retry(() =>
+    publicClient.readContract({ address: CONTRACT, abi, functionName: "getMatch", args: [groupC, members[0].address, members[1].address] }),
+  );
+  check("group C: mutual pick with a price gap is not a match", (await decrypt(members[0], pairC)) === false);
+
+  return `${groupId}, ${groupB} and ${groupC}`;
 }
 
 /** Reads the on-chain permission list for all ten pairs and checks it against every test account. */
@@ -208,18 +229,23 @@ async function checkMatrix(label, groupId, members, outsider) {
   return handles;
 }
 
-async function submit(members, i, groupId, picked, label) {
+// Default terms: price 100; a member buys when picking a higher index and sells otherwise.
+async function submit(members, i, groupId, picked, label, price = 100n) {
   const others = [0, 1, 2, 3, 4].filter((j) => j !== i);
   const { encryptedValues, inputProof } = await retry(() =>
     members[i].sdk.encrypt({
-      values: others.map((j) => ({ type: "ebool", value: picked.includes(j) })),
+      values: [
+        ...others.map((j) => ({ type: "ebool", value: picked.includes(j) })),
+        { type: "ebool", value: picked[0] > i },
+        { type: "euint32", value: price },
+      ],
       contractAddress: CONTRACT,
       userAddress: members[i].address,
     }),
   );
   const hash = await retry(() =>
     members[i].wallet.writeContract({
-      address: CONTRACT, abi, functionName: "submit", gasPrice: GAS_PRICE, args: [groupId, encryptedValues, inputProof],
+      address: CONTRACT, abi, functionName: "submit", gasPrice: GAS_PRICE, args: [groupId, encryptedValues.slice(0, 4), encryptedValues[4], encryptedValues[5], inputProof],
     }),
   );
   await wait(label, hash);
@@ -233,7 +259,7 @@ function save(groupId, error) {
     "",
     `Run: ${new Date().toISOString()}. Contract: \`${CONTRACT}\`. Group: ${groupId ?? "n/a"}. Result: **${error ? "FAILED" : "PASSED"}**.`,
     "",
-    "Real network run with throwaway wallets. Group A picks: 0↔1, 2→0, 3→4, 4→0 and 3 (two picks, so both void). Group B: only 0↔1 submit.",
+    "Real network run with throwaway wallets. Group A picks: 0↔1, 2→0, 3→4, 4→0 and 3 (two picks, so both void). Group B: only 0↔1 submit. Group C: 0↔1 with a price gap.",
     "Decryption checks go through the Zama relayer. ACL checks are on-chain reads. Neither is a security audit.",
     "",
     "## Checks",

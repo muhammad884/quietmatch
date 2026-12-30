@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {ebool, externalEbool} from "encrypted-types/EncryptedTypes.sol";
+import {ebool, externalEbool, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 import {FHE} from "@fhevm/solidity/lib/FHE.sol";
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
 import {EncryptedInput, LibEncryptedInput} from "@fhevm/forge/LibEncryptedInput.sol";
@@ -42,7 +42,7 @@ contract QuietMatchTest is TestFhevm {
         }
         (outsider, outsiderKey) = makeAddrAndKey("outsider");
         deadline = uint64(block.timestamp + 1 days);
-        id = qm.createGroup(who, deadline);
+        id = qm.createGroup(who, deadline, "BTC/USDT");
     }
 
     // ---------- helpers ----------
@@ -51,24 +51,34 @@ contract QuietMatchTest is TestFhevm {
         if (to != NOBODY) yes[to < from ? to : to - 1] = true;
     }
 
+    bool internal nextBuy;
+    uint32 internal nextPrice = 100;
+    externalEbool internal side;
+    externalEuint32 internal limit;
+
     function _encrypt(address user, bool[4] memory yes)
         internal
         returns (externalEbool[4] memory c, bytes memory proof)
     {
-        TypedValue[] memory v = new TypedValue[](4);
+        TypedValue[] memory v = new TypedValue[](6);
         for (uint256 i = 0; i < 4; i++) v[i] = tvBool(yes[i]);
+        v[4] = tvBool(nextBuy);
+        v[5] = tvUint32(nextPrice);
         EncryptedInput memory e = encryptValues(v, address(qm), user);
         for (uint256 i = 0; i < 4; i++) c[i] = e.externalEboolAt(i);
+        side = e.externalEboolAt(4);
+        limit = e.externalEuint32At(5);
         proof = e.inputProof();
     }
 
     function _submitRaw(uint256 from, bool[4] memory yes) internal {
         (externalEbool[4] memory c, bytes memory proof) = _encrypt(who[from], yes);
         vm.prank(who[from]);
-        qm.submit(id, c, proof);
+        qm.submit(id, c, side, limit, proof);
     }
 
     function _submit(uint256 from, uint256 to) internal {
+        nextBuy = from < to; // lower index buys, higher index sells
         _submitRaw(from, _pick(from, to));
     }
 
@@ -173,7 +183,7 @@ contract QuietMatchTest is TestFhevm {
         disableHCULimits(); // forge runs all ten groups in one transaction; the network caps each transaction separately
         for (uint256 a = 0; a < 5; a++) {
             for (uint256 b = a + 1; b < 5; b++) {
-                id = qm.createGroup(who, uint64(block.timestamp + 1 days));
+                id = qm.createGroup(who, uint64(block.timestamp + 1 days), "BTC/USDT");
                 _submit(a, b);
                 _submit(b, a);
                 vm.warp(block.timestamp + 1 days);
@@ -231,6 +241,30 @@ contract QuietMatchTest is TestFhevm {
         _assertMatches(0, 1, NOBODY, NOBODY);
     }
 
+    function _trade(bool buy0, uint32 price0, bool buy1, uint32 price1) internal returns (bool) {
+        nextBuy = buy0;
+        nextPrice = price0;
+        _submitRaw(0, _pick(0, 1));
+        nextBuy = buy1;
+        nextPrice = price1;
+        _submitRaw(1, _pick(1, 0));
+        vm.warp(deadline);
+        qm.computeMatches(id);
+        return decrypt(qm.getMatch(id, who[0], who[1]), address(qm), keys[0]);
+    }
+
+    function test_sameSideNeverMatches() public {
+        assertFalse(_trade(true, 100, true, 100));
+    }
+
+    function test_buyerBelowSellerDoesNotMatch() public {
+        assertFalse(_trade(true, 99, false, 100));
+    }
+
+    function test_buyerAboveSellerMatches() public {
+        assertTrue(_trade(false, 100, true, 101));
+    }
+
     function test_rejectsNonMemberLookups() public {
         vm.expectRevert(QuietMatch.NotMember.selector);
         qm.getMatch(id, who[0], outsider);
@@ -283,7 +317,7 @@ contract QuietMatchTest is TestFhevm {
         (externalEbool[4] memory c, bytes memory proof) = _encrypt(who[0], _pick(0, 1));
         vm.prank(who[1]);
         vm.expectRevert();
-        qm.submit(id, c, proof);
+        qm.submit(id, c, side, limit, proof);
     }
 
     // ---------- rules ----------
@@ -292,21 +326,21 @@ contract QuietMatchTest is TestFhevm {
         address[5] memory m = who;
         m[4] = who[0];
         vm.expectRevert(QuietMatch.DuplicateMember.selector);
-        qm.createGroup(m, deadline);
+        qm.createGroup(m, deadline, "BTC/USDT");
 
         m[4] = address(0);
         vm.expectRevert(QuietMatch.ZeroMember.selector);
-        qm.createGroup(m, deadline);
+        qm.createGroup(m, deadline, "BTC/USDT");
 
         vm.expectRevert(QuietMatch.DeadlineNotInFuture.selector);
-        qm.createGroup(who, uint64(block.timestamp));
+        qm.createGroup(who, uint64(block.timestamp), "BTC/USDT");
     }
 
     function test_rejectsNonMember() public {
         (externalEbool[4] memory c, bytes memory proof) = _encrypt(outsider, _pick(0, 1));
         vm.prank(outsider);
         vm.expectRevert(QuietMatch.NotMember.selector);
-        qm.submit(id, c, proof);
+        qm.submit(id, c, side, limit, proof);
     }
 
     function test_rejectsRepeatSubmission() public {
@@ -314,7 +348,7 @@ contract QuietMatchTest is TestFhevm {
         (externalEbool[4] memory c, bytes memory proof) = _encrypt(who[0], _pick(0, 2));
         vm.prank(who[0]);
         vm.expectRevert(QuietMatch.AlreadySubmitted.selector);
-        qm.submit(id, c, proof);
+        qm.submit(id, c, side, limit, proof);
     }
 
     function test_rejectsLateSubmission() public {
@@ -322,7 +356,7 @@ contract QuietMatchTest is TestFhevm {
         vm.warp(deadline);
         vm.prank(who[0]);
         vm.expectRevert(QuietMatch.DeadlinePassed.selector);
-        qm.submit(id, c, proof);
+        qm.submit(id, c, side, limit, proof);
     }
 
     function test_computeTiming() public {
@@ -349,7 +383,7 @@ contract QuietMatchTest is TestFhevm {
     }
 
     function test_idsAndPublicViews() public {
-        uint256 second = qm.createGroup(who, deadline);
+        uint256 second = qm.createGroup(who, deadline, "BTC/USDT");
         assertEq(second, id + 1);
 
         _submit(0, 1);
