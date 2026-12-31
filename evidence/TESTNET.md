@@ -1,6 +1,6 @@
 # BSC testnet settlement evidence
 
-Run: 2026-12-31T05:16:39.926Z. Contract: `0x4Ac367Cc475bdF343180d5094B7df11016eB0d56`. Group: 1. Result: **PASSED**.
+Run: 2026-12-31T05:46:24.997Z. Contract: `0xf687990d11a973FeD63818BdE47e86231eC95e1f`. Group: 1. Result: **PASSED**.
 
 Throwaway wallets and test tokens: faucet, escrow, settlement in four transactions, withdrawal.
 Decryption checks go through the Zama relayer. ACL checks are on-chain reads. Neither is a security audit.
@@ -24,33 +24,33 @@ Decryption checks go through the Zama relayer. ACL checks are on-chain reads. Ne
 ## Transactions
 | Step | Transaction | Gas used |
 |---|---|---|
-| fund member 0 | [0x60ec0286…](https://testnet.bscscan.com/tx/0x60ec0286b05a31123759523f7689e78281d08bdfcc75f001d9315af56cd2494e) | 21000 |
-| faucet and allow 0 | [0x5cfa2d24…](https://testnet.bscscan.com/tx/0x5cfa2d24af3cece5d15e566c638f19e1cf082a242abf14c21a9438e4431e3082) | 197495 |
-| faucet and allow 0 | [0xc540eb52…](https://testnet.bscscan.com/tx/0xc540eb52162c19486fdd7ae39019d6426b685865c503c28cd4b35279e0f4925a) | 197495 |
-| fund member 1 | [0x0a8c51ca…](https://testnet.bscscan.com/tx/0x0a8c51caeb03485033da6b8d3c50ee1f3ad5af124112cb2fb08561d929388eb1) | 21000 |
-| faucet and allow 1 | [0x25e169a8…](https://testnet.bscscan.com/tx/0x25e169a87ca073e6491c1e574a8a031e04e9c4eee94522096581a6df3b9ded72) | 197495 |
-| faucet and allow 1 | [0x28aa3b3a…](https://testnet.bscscan.com/tx/0x28aa3b3ab81c4d6881b7f5c7a7809601ee7b5836893077812cc76798c3526b0f) | 197495 |
-| fund member 2 | [0xd3c0b9a3…](https://testnet.bscscan.com/tx/0xd3c0b9a3dd0ae7bd2d70943c3733699a89a7831eb82ac15809b278217fe676b4) | 21000 |
-| faucet and allow 2 | [0x90b5077a…](https://testnet.bscscan.com/tx/0x90b5077a5da43f2b2801cab43f5d11fd42b5426801e3a911a2aafda5284ec872) | 197495 |
-| faucet and allow 2 | [0xc5b83e16…](https://testnet.bscscan.com/tx/0xc5b83e167f543bdfe19754c63e96aae5333fc06b13d9fb7a4ce70c94f9b2e4bd) | 197495 |
-| fund member 3 | [0xc78ba93a…](https://testnet.bscscan.com/tx/0xc78ba93a9f9f8714e7ed800ac75e20b3d65fdaf1890a22163ae0b42d2ea3347b) | 21000 |
-| faucet and allow 3 | [0x4d8b5660…](https://testnet.bscscan.com/tx/0x4d8b5660b92f82742f12ae399907cf010d269fac3652f3fb4a6a799f87f83e0d) | 197495 |
-| faucet and allow 3 | [0x6f293904…](https://testnet.bscscan.com/tx/0x6f293904d171b07a17604998e556c5b435be6bd6775f269c8b23666c61001c15) | 197495 |
-| fund member 4 | [0xb56c2450…](https://testnet.bscscan.com/tx/0xb56c245060bd2128d08ee623cb51cb7c37b85a998a54f15d2288700fd5fe3f4f) | 21000 |
-| faucet and allow 4 | [0xfdfe759e…](https://testnet.bscscan.com/tx/0xfdfe759e92102a5c467fcdd3d4d7be8b6ed2d5c0396856dfb733b5a342090b58) | 197495 |
-| faucet and allow 4 | [0xbcd0f434…](https://testnet.bscscan.com/tx/0xbcd0f4342258f26f8ee080915cd8f088b007fbbf90c42400d6be5308a36924a5) | 197495 |
-| createGroup | [0x4d66d89c…](https://testnet.bscscan.com/tx/0x4d66d89c5e82774a1919d37c9e82113e3d57c49863e931ddd74b3da59f5a8d08) | 190530 |
-| submit 0 | [0x5ccd12eb…](https://testnet.bscscan.com/tx/0x5ccd12eb9933ce965932a764a17d5d0a688f81712fa5e7e55418fb3281eb3f3d) | 1929729 |
-| submit 1 | [0x2b46fde1…](https://testnet.bscscan.com/tx/0x2b46fde100bede9c616cbaf3a47d84d23adb7143a8c352d63bd6bf33554fd8d0) | 1884200 |
-| submit 2 | [0x4a073f12…](https://testnet.bscscan.com/tx/0x4a073f128d006ef77c664aec9b27d274542e46ee4462c1ad5cce8d4b452edf2a) | 1886373 |
-| submit 3 | [0x196f65ef…](https://testnet.bscscan.com/tx/0x196f65ef9f6c3019131a2390792dafc4c856c7538bfaf4d07731d24913406999) | 1888522 |
-| submit 4 | [0x445dbfd8…](https://testnet.bscscan.com/tx/0x445dbfd85c8969c8564d145af323cbef9cff3599d1f13bed41ce02a55810d7d9) | 1890659 |
-| settle batch 1 | [0xd0121d9e…](https://testnet.bscscan.com/tx/0xd0121d9ec12a057749dccf28efe39b6d94f4d12b09934b5ffdf675ec806a16cd) | 3241166 |
-| settle batch 2 | [0xd7d261c5…](https://testnet.bscscan.com/tx/0xd7d261c5b7a772e31661c72080969da9a040a27a20683da4af746f80ee2e484b) | 3274125 |
-| settle batch 3 | [0xaaa941ff…](https://testnet.bscscan.com/tx/0xaaa941ff3be7a76be1a71d9d0ffe7441a912ebd8175bdccd606bfd73829fe1a2) | 3241100 |
-| settle batch 4 | [0xa0d82f36…](https://testnet.bscscan.com/tx/0xa0d82f3696426423e2b0d1c5782777e66096b1904e96f33ff447257db2121273) | 1147600 |
-| withdraw 0 | [0xd10b1c5b…](https://testnet.bscscan.com/tx/0xd10b1c5bda6e2fa7f916a68c63888e3bc91ba362b3641d4cc318d035feeaf145) | 599631 |
-| withdraw 1 | [0xc55fa5f3…](https://testnet.bscscan.com/tx/0xc55fa5f3a121fb8f7b7cfdc87ad53e51538080c5c9c24267e910c6ca657d5271) | 601862 |
-| withdraw 2 | [0xf38b37e5…](https://testnet.bscscan.com/tx/0xf38b37e53f495b261987d9302051c452751e6fd95f2ebbf18ae616ddfcd1d482) | 604093 |
-| withdraw 3 | [0xd47222d7…](https://testnet.bscscan.com/tx/0xd47222d7ef47ffb305822e061a7ef7cecb9481d327117acb07da979e068039b8) | 606324 |
-| withdraw 4 | [0x4b8affc0…](https://testnet.bscscan.com/tx/0x4b8affc0ce89d0149e2124c00586a2271466f5c93c17efa8033434c74bcc2bd9) | 608551 |
+| fund member 0 | [0x552a3093…](https://testnet.bscscan.com/tx/0x552a30935fd23b2055d4c292978c51737d55d8a278781771a6956f0f5ff332a8) | 21000 |
+| faucet and allow 0 | [0x25a1af40…](https://testnet.bscscan.com/tx/0x25a1af40c1eff1c92989d2466fd3618e9baccdbba4fcc1d6bcf032786d1234e8) | 197495 |
+| faucet and allow 0 | [0x014f02bd…](https://testnet.bscscan.com/tx/0x014f02bdd14d450d23bdc8ca0d9ab83912ecbf167f00639a8db023bc96dd6cac) | 197495 |
+| fund member 1 | [0x2e67e53e…](https://testnet.bscscan.com/tx/0x2e67e53e64d6263bcb3b750108a5a3255f858b08ab6e7c6d01063ec1f5074ae0) | 21000 |
+| faucet and allow 1 | [0x8c6a5bf5…](https://testnet.bscscan.com/tx/0x8c6a5bf5af872998e8414ffddd1e7423487b449a5d481e2882c396e48c504c70) | 197495 |
+| faucet and allow 1 | [0x22b72295…](https://testnet.bscscan.com/tx/0x22b72295c0d29a68333907072b0d3de780107e0b53f51cbc4b495853bd87ba24) | 197495 |
+| fund member 2 | [0x4211efcb…](https://testnet.bscscan.com/tx/0x4211efcb257fced096e42f986a12efda64b7fcbc60406e0a116b142067409ef8) | 21000 |
+| faucet and allow 2 | [0x7d6555ff…](https://testnet.bscscan.com/tx/0x7d6555ff7f0c4ae61d538a1b143e030b4340cccf264fe0542b3a76870f849801) | 197495 |
+| faucet and allow 2 | [0xf4fa7cc4…](https://testnet.bscscan.com/tx/0xf4fa7cc448cd76394e1ade1c6eae971a8692678f545c53de507dc92d09ba3f6d) | 197495 |
+| fund member 3 | [0xa91af831…](https://testnet.bscscan.com/tx/0xa91af831bbbd34889eaef9b26b326a9da42160fa36eba960cf42acba521c0637) | 21000 |
+| faucet and allow 3 | [0x6ff1bcf6…](https://testnet.bscscan.com/tx/0x6ff1bcf675cb067ed86b0c549c4fbf2712cc9af6e8093243a2eb3a14fa517704) | 197495 |
+| faucet and allow 3 | [0xc3c79e38…](https://testnet.bscscan.com/tx/0xc3c79e38ac67d0ee0f287c441b1868fe0a62c37d5bbc0e9472d371321c1721cd) | 197495 |
+| fund member 4 | [0x4a37e274…](https://testnet.bscscan.com/tx/0x4a37e27478010472224880ca90805e7a3bcfe010840f14dcfecce88ed63151e0) | 21000 |
+| faucet and allow 4 | [0xf1002298…](https://testnet.bscscan.com/tx/0xf1002298bdab057405f3cff8076008fe95f76e99d81f6699b062b7271d1de7c4) | 197495 |
+| faucet and allow 4 | [0xfc6789d3…](https://testnet.bscscan.com/tx/0xfc6789d3bfe53c7175c97cff7f6bdeb0f454cc22a124d68caab03994943c28e4) | 197495 |
+| createGroup | [0x4a67a0a3…](https://testnet.bscscan.com/tx/0x4a67a0a3ffe70f38ab6bf19c663675116cadac221ef5deb66ded85e422c712bf) | 190621 |
+| submit 0 | [0x224e6dfb…](https://testnet.bscscan.com/tx/0x224e6dfb9f30915626707da7568298826cdff0546f1009904a1a51ecff72377d) | 1929753 |
+| submit 1 | [0xd2199aa6…](https://testnet.bscscan.com/tx/0xd2199aa69bdef201677184943b00072b894ed90784bf3ea40e47cee77b19623b) | 1884188 |
+| submit 2 | [0x7b260ee3…](https://testnet.bscscan.com/tx/0x7b260ee3e203c527720e39e7524e606ce2a9be2a6c42fc5cdb413f89a3d57692) | 1886373 |
+| submit 3 | [0xe04996e0…](https://testnet.bscscan.com/tx/0xe04996e07959bab9d695484fa9b2897d209bcc98ef82372bca624ff074c0ba6a) | 1888522 |
+| submit 4 | [0x044d40c4…](https://testnet.bscscan.com/tx/0x044d40c457dcab44fcf9c391cc7dd1e5d22108f597d048dc2f5ff9d3e262802c) | 1890671 |
+| settle batch 1 | [0x8d74e38d…](https://testnet.bscscan.com/tx/0x8d74e38de73038f082574edc01eaafc55598dd570740970be5073c436277a6c8) | 3241188 |
+| settle batch 2 | [0x4625c1a7…](https://testnet.bscscan.com/tx/0x4625c1a7a78ea93a8d12a002dace0fe0d3fbbdc9c95a881dd80c55f8392b17c3) | 3274147 |
+| settle batch 3 | [0x060a9253…](https://testnet.bscscan.com/tx/0x060a9253064c6a7f293b42864fd17545616194dd537d3fb335ba528f912d67f2) | 3241122 |
+| settle batch 4 | [0xdd73963f…](https://testnet.bscscan.com/tx/0xdd73963fba24a5e6f7037f7643b6fe034292252e35912d75d1b144a3f72b958f) | 1147622 |
+| withdraw 0 | [0x35e4e329…](https://testnet.bscscan.com/tx/0x35e4e329866b0c81dedc5278447085fc2ed2b4c1cdbd4a719a0656e53963bd5e) | 599631 |
+| withdraw 1 | [0x8e2aca18…](https://testnet.bscscan.com/tx/0x8e2aca18082986463579dfc5d93eadb288902f2cd4221f9e670699970c7ed645) | 601862 |
+| withdraw 2 | [0x20fccd50…](https://testnet.bscscan.com/tx/0x20fccd50d87439df69ed6df539046c9022a02c9dcf7dd6983fa4c786d136f984) | 604093 |
+| withdraw 3 | [0x81597ac3…](https://testnet.bscscan.com/tx/0x81597ac3cbfb4bae30a5ae29c607d64e6554f6433c7ae2e529c7d850f78d468a) | 606324 |
+| withdraw 4 | [0x6058891c…](https://testnet.bscscan.com/tx/0x6058891c7f10c4443f1f6bef20d79b664efb35e205c97df1e54e4c99505be9e8) | 608555 |
