@@ -98,9 +98,9 @@ export default function App() {
               <>
                 <div className="hero">
                   <Shield />
-                  <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>Find OTC interest without showing yours</motion.h1>
+                  <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>Trade OTC without showing your hand</motion.h1>
                   <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-                    Pick one counterparty in private. A pair learns of a match only when both pick each other.
+                    Pick a counterparty, side, price and amount in private. A trade settles only when both sides fit.
                   </motion.p>
                 </div>
                 <Card>
