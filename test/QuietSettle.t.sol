@@ -113,4 +113,40 @@ contract QuietSettleTest is TestFhevm {
         vm.expectRevert(QuietSettle.NotSettled.selector);
         qs.withdraw(id);
     }
+
+    /// @dev Random sides, picks, prices and sizes against a plain reference model.
+    /// forge-config: default.fuzz.runs = 40
+    function testFuzz_moneyMatchesModel(uint8 flags, uint16 p0, uint16 p1, uint32 s0, uint32 s1) public {
+        uint32 price0 = uint32(bound(p0, 0, 2000));
+        uint32 price1 = uint32(bound(p1, 0, 2000));
+        uint32 size0 = uint32(bound(s0, 0, 1_000_000));
+        uint32 size1 = uint32(bound(s1, 0, 1_000_000));
+        bool buy0 = flags & 1 != 0;
+        bool buy1 = flags & 2 != 0;
+        // Mostly mutual picks, so that trades actually happen often.
+        bool pick0 = flags & 12 != 0;
+        bool pick1 = flags & 48 != 0;
+
+        _submit(0, pick0 ? 1 : NOBODY, buy0, price0, size0);
+        _submit(1, pick1 ? 0 : NOBODY, buy1, price1, size1);
+        for (uint256 i = 2; i < 5; i++) _submit(i, NOBODY, false, 0, 0);
+        _settle(4);
+        for (uint256 i = 0; i < 5; i++) {
+            vm.prank(who[i]);
+            qs.withdraw(id);
+        }
+
+        bool funded0 = !buy0 || uint256(price0) * size0 <= START;
+        bool funded1 = !buy1 || uint256(price1) * size1 <= START;
+        bool crossed = buy0 ? price1 <= price0 : price0 <= price1;
+        uint64 fill;
+        uint64 cost;
+        if (pick0 && pick1 && buy0 != buy1 && crossed && funded0 && funded1) {
+            fill = size0 < size1 ? size0 : size1;
+            cost = fill * ((uint64(price0) + price1) / 2);
+        }
+        _expect(0, buy0 ? START + fill : START - fill, buy0 ? START - cost : START + cost);
+        _expect(1, buy1 ? START + fill : START - fill, buy1 ? START - cost : START + cost);
+        for (uint256 i = 2; i < 5; i++) _expect(i, START, START);
+    }
 }
