@@ -15,7 +15,7 @@ Five wallets form a group to trade tBTC against tUSD. Each privately picks at mo
 
 ## Flow
 1. `createGroup`: 5 unique wallets and a deadline at most 7 days away.
-2. `submit`: encrypted picks, side, price and amount. The contract computes what each member owes and escrows both tokens, one of them as an encrypted zero, so the side stays hidden.
+2. `submit` (3 wallet confirmations the first time: one per test token, which also allows escrow, then the order): encrypted picks, side, price and amount. The contract computes what each member owes and escrows both tokens, one of them as an encrypted zero, so the side stays hidden.
 3. `settle`: after all 5 submit or after the deadline, anyone settles the 10 pairs, 3 per transaction to stay within FHE computation limits.
 4. `withdraw`: each member takes back unused funds plus what they bought or earned.
 
@@ -31,10 +31,11 @@ Member addresses, deadline, who submitted, who withdrew, and the timing and send
 
 ## Verification
 - **Mock tests** (`forge test`): partial fill at the midpoint, price gap, underfunded buyer, double withdrawal, early withdrawal, the deadline cap, and a fuzz test of final balances against a plain model. A cleartext mock, not real cryptography.
-- **Testnet run** (30 December 2026): real encryption and decryption from faucet to withdrawal. All five members’ final balances were checked, and a third member could not decrypt a fill.
-- **Manual run** (30 December 2026): a trade between two wallets on a phone.
+- **Testnet run** (31 December 2026, current contract): real encryption and decryption from faucet to withdrawal. All five members’ final balances were checked, and a third member could not decrypt a fill.
+- **Manual run** (30 December 2026): a trade between two wallets on a phone, on an earlier deployment without the combined token step and the 7-day cap.
 - **Slither** (31 December 2026): no High findings. The Medium and Low ones (reentrancy around calls to the fixed FHE and token contracts, default-zero locals, ignored `FHE.allow` returns, deadline timestamps) were reviewed by the authors and judged not exploitable with these tokens. `withdraw` does not check the amount the token moved, which must be revisited for other tokens.
-- **Not done:** no independent audit, and the browser screen tests have not been updated for settlement.
+- **Screen tests** (31 December 2026): the built app in a browser with a fake wallet and a mocked chain. They do not test real encryption, a successful decryption or a real wallet.
+- **Not done:** no independent audit.
 
 ## Limitations
 - **Someone who controls the other 4 wallets in your group can learn your pick.** Only join groups where you know who holds each wallet.
