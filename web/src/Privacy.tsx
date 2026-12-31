@@ -45,13 +45,10 @@ export default function Privacy({ onBack }: { onBack: () => void }) {
       </Card>
       <Card delay={0.15}>
         <h2>Know the limits</h2>
-        <p>A matched pair learns about each other: the trade price is the midpoint, so it reveals the other limit to within 1. A partial fill reveals the smaller amount.</p>
-        <p>If there is no trade, the pick was not mutual, or the side, price or funds did not fit.</p>
-        <p>Someone who controls the other four wallets in a group can learn your pick. Only take part when you know who holds each wallet.</p>
-        <p>Repeated groups with the same people can be used to probe a member's terms.</p>
-        <p>Anyone can create a group and list your address. Not submitting is how you decline.</p>
-        <p>Encryption does not stop one person from controlling several wallets.</p>
-        <p className="muted">Network services can see IP addresses and requests. This is unaudited testnet software using test tokens with no value.</p>
+        <p><b>Your counterparty:</b> a trade shows roughly their price limit, and on a partial fill their amount.</p>
+        <p><b>Know your group:</b> whoever holds the other four wallets can learn your pick. Not submitting is how you decline.</p>
+        <p><b>Repeated groups:</b> they can be used to probe your terms.</p>
+        <p className="muted">Unaudited testnet software. Network services can see your IP address.</p>
         <button className="primary" onClick={onBack}>Back</button>
       </Card>
     </>
