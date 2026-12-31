@@ -32,26 +32,30 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then echo "::error::Secret DEPLOYER_PRIVATE_KEY is missing"; exit 1; fi
           if [ "$(cast chain-id --rpc-url "$RPC_URL")" != "97" ]; then echo "::error::Not BSC testnet"; exit 1; fi
-          forge create src/QuietMatch.sol:QuietMatch --rpc-url "$RPC_URL" --private-key "$KEY" --legacy --gas-price 1000000000 --broadcast --json > result.json
-          ADDRESS=$(jq -r .deployedTo result.json)
-          TX=$(jq -r .transactionHash result.json)
-          echo "{\"chainId\":97,\"address\":\"$ADDRESS\",\"txHash\":\"$TX\"}" > deployment.json
-          rm result.json
-          echo "ADDRESS=$ADDRESS" >> "$GITHUB_ENV"
+          set -eo pipefail
+          # Explicit nonces: the public RPC can lag right after a transaction.
+          NONCE=$(cast nonce "$(cast wallet address --private-key "$KEY")" --rpc-url "$RPC_URL" --block pending)
+          deploy() {
+            local nonce=$1 target=$2
+            shift 2
+            forge create "$target" --rpc-url "$RPC_URL" --private-key "$KEY" --legacy --gas-price 1000000000 --nonce "$nonce" --broadcast --json "$@" | jq -er .deployedTo
+          }
+          BASE=$(deploy "$NONCE" src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tBTC)
+          QUOTE=$(deploy $((NONCE + 1)) src/ConfidentialTestToken.sol:ConfidentialTestToken --constructor-args tUSD)
+          ADDRESS=$(deploy $((NONCE + 2)) src/QuietSettle.sol:QuietSettle --constructor-args "$BASE" "$QUOTE")
+          echo "{\"chainId\":97,\"address\":\"$ADDRESS\",\"base\":\"$BASE\",\"quote\":\"$QUOTE\"}" > settlement.json
           {
-            echo "### QuietMatch deployed"
-            echo "Address: https://testnet.bscscan.com/address/$ADDRESS"
-            echo "Transaction: https://testnet.bscscan.com/tx/$TX"
+            echo "### QuietSettle deployed"
+            echo "QuietSettle: https://testnet.bscscan.com/address/$ADDRESS"
+            echo "tBTC: $BASE"
+            echo "tUSD: $QUOTE"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save address to repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add deployment.json
-          git commit -m "Record BSC testnet deployment"
+          git add settlement.json
+          git commit -m "Record settlement testnet deployment"
           git push
 
-      - name: Verify source on Sourcify
-        continue-on-error: true
-        run: forge verify-contract "$ADDRESS" src/QuietMatch.sol:QuietMatch --chain 97 --verifier sourcify --watch

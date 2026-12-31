@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { isAddressEqual, type Address, type Hex } from "viem";
-import { abi, CHAIN, CONTRACT, publicClient, short } from "./chain";
+import { abi, BASE, CHAIN, CONTRACT, publicClient, QUOTE, short, tokenAbi } from "./chain";
 import { buildLink } from "./link";
-import { canDecrypt, matchedMembers, WARNINGS } from "./logic";
-import { countdownParts, groupStatus, memberState, remainingSeconds } from "./status";
+import { WARNINGS } from "./logic";
+import { countdownParts, memberState, remainingSeconds } from "./status";
 import { Busy, Card, CopyButton, Notice, Shield } from "./ui";
 import { friendlyError, type Session } from "./zama";
 
@@ -12,23 +12,28 @@ type Group = {
   members: readonly Address[];
   deadline: bigint;
   count: number;
-  computed: boolean;
-  asset: string;
+  settled: number;
   submitted: boolean[];
+  withdrawn: boolean[];
   chainTime: number;
   readAt: number;
 };
 
+type Result = { other: Address; fill: bigint; price: bigint };
+
+const ZERO = `0x${"0".repeat(64)}`;
+const TOKENS = [BASE, QUOTE];
+const MAX = 4294967295;
+const isAmount = (v: string) => /^[1-9][0-9]{0,9}$/.test(v) && Number(v) <= MAX;
+
 async function readGroup(id: bigint): Promise<Group> {
-  const [[members, deadline, count, computed], block, asset] = await Promise.all([
+  const [g, block] = await Promise.all([
     publicClient.readContract({ address: CONTRACT, abi, functionName: "getGroup", args: [id] }),
     publicClient.getBlock(),
-    publicClient.readContract({ address: CONTRACT, abi, functionName: "getAsset", args: [id] }),
   ]);
-  const submitted = await Promise.all(
-    members.map((m) => publicClient.readContract({ address: CONTRACT, abi, functionName: "hasSubmitted", args: [id, m] })),
-  );
-  return { members, deadline, count, computed, asset, submitted: [...submitted], chainTime: Number(block.timestamp), readAt: performance.now() };
+  const submitted = g.members.map((_, i) => (g.submittedMask & (1 << i)) !== 0);
+  const withdrawn = g.members.map((_, i) => (g.withdrawnMask & (1 << i)) !== 0);
+  return { members: g.members, deadline: g.deadline, count: submitted.filter(Boolean).length, settled: g.settledPairs, submitted, withdrawn, chainTime: Number(block.timestamp), readAt: performance.now() };
 }
 
 /** Seconds left, based on the latest block time. The device clock is only used to measure elapsed time. */
@@ -66,9 +71,11 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const [known, setKnown] = useState(false);
   const [buy, setBuy] = useState<boolean | null>(null);
   const [price, setPrice] = useState("");
+  const [amount, setAmount] = useState("");
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
-  const [matches, setMatches] = useState<Address[] | null>(null);
+  const [results, setResults] = useState<Result[] | null>(null);
+  const [balances, setBalances] = useState<bigint[] | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -92,11 +99,10 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
   const me = session ? group.members.findIndex((m) => isAddressEqual(m, session.account)) : -1;
   const allIn = group.count === 5;
   const expired = remaining === 0;
-  const status = groupStatus(group.computed, group.count, remaining);
+  const settled = group.settled === 10;
+  const status = settled ? "Settled" : allIn || expired ? "Ready to settle" : "Open";
   const link = buildLink(window.location.origin + window.location.pathname, id, CONTRACT, CHAIN.id);
-
-  const priceOk = /^[1-9][0-9]{0,9}$/.test(price) && Number(price) <= 4294967295;
-  const termsReady = choice === -1 || (buy !== null && priceOk);
+  const termsReady = choice === -1 || (buy !== null && isAmount(price) && isAmount(amount));
 
   async function run(task: () => Promise<void>) {
     setError("");
@@ -116,70 +122,109 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
     if (receipt.status !== "success") throw new Error("Transaction failed on-chain.");
   }
 
+  /** Test tokens and permission for the contract. Only the missing transactions are sent. */
+  async function prepare() {
+    for (const [i, token] of TOKENS.entries()) {
+      const name = i === 0 ? "tBTC" : "tUSD";
+      const account = session!.account;
+      const balance = await publicClient.readContract({ address: token, abi: tokenAbi, functionName: "confidentialBalanceOf", args: [account] });
+      const allowed = await publicClient.readContract({ address: token, abi: tokenAbi, functionName: "isOperator", args: [account, CONTRACT] });
+      if (balance === ZERO || !allowed) {
+        setStage(`Step ${i + 1} of 3: get test ${name} and allow escrow. Confirm in your wallet`);
+        const until = Math.floor(Date.now() / 1000) + 30 * 86400;
+        await confirmTx(await session!.walletClient.writeContract({ address: token, abi: tokenAbi, functionName: "faucetAndSetOperator", args: [CONTRACT, until] }));
+      }
+    }
+  }
+
   const submit = () =>
     run(async () => {
       if (!session || me < 0 || choice === null) return;
       setConfirming(false);
-      setStage("Encrypting your choice on this device…");
+      await prepare();
+      setStage("Step 3 of 3: encrypting your order on this device…");
+      const trading = choice !== -1;
       const others = group.members.map((_, i) => i).filter((i) => i !== me);
-      const { encryptedValues, inputProof } = await session.sdk.encrypt({
+      const { encryptedValues: v, inputProof } = await session.sdk.encrypt({
         values: [
           ...others.map((i) => ({ type: "ebool" as const, value: i === choice })),
-          { type: "ebool" as const, value: choice !== -1 && buy === true },
-          { type: "euint32" as const, value: choice === -1 ? 0n : BigInt(price) },
+          { type: "ebool" as const, value: trading && buy === true },
+          { type: "euint32" as const, value: trading ? BigInt(price) : 0n },
+          { type: "euint32" as const, value: trading ? BigInt(amount) : 0n },
         ],
         contractAddress: CONTRACT,
         userAddress: session.account,
       });
-      setStage("Sending… confirm in your wallet");
-      const hash = await session.walletClient.writeContract({
-        address: CONTRACT,
-        abi,
-        functionName: "submit",
-        args: [
-          id,
-          encryptedValues.slice(0, 4) as unknown as [Hex, Hex, Hex, Hex],
-          encryptedValues[4] as Hex,
-          encryptedValues[5] as Hex,
-          inputProof,
-        ],
-      });
-      await confirmTx(hash);
+      setStage("Step 3 of 3: sending your order. Confirm in your wallet");
+      await confirmTx(
+        await session.walletClient.writeContract({
+          address: CONTRACT,
+          abi,
+          functionName: "submit",
+          args: [id, v.slice(0, 4) as unknown as [Hex, Hex, Hex, Hex], v[4] as Hex, v[5] as Hex, v[6] as Hex, inputProof],
+        }),
+      );
       setChoice(null);
-      setBuy(null);
-      setPrice("");
     });
 
-  const compute = () =>
+  const settle = () =>
     run(async () => {
       if (!session) return;
-      setStage("Computing… confirm in your wallet");
-      const hash = await session.walletClient.writeContract({ address: CONTRACT, abi, functionName: "computeMatches", args: [id] });
-      await confirmTx(hash);
+      for (let done = group.settled; done < 10; done += 3) {
+        setStage(`Settling, step ${Math.floor(done / 3) + 1} of 4… confirm in your wallet`);
+        await confirmTx(await session.walletClient.writeContract({ address: CONTRACT, abi, functionName: "settle", args: [id, 3] }));
+      }
     });
 
   const reveal = () =>
     run(async () => {
-      if (!session || !canDecrypt(me, !!group?.computed)) return;
+      if (!session || me < 0) return;
       setStage("Decrypting… sign the request in your wallet");
-      const others = group.members.filter((_, i) => i !== me);
-      const handles = await Promise.all(
-        others.map((other) =>
-          publicClient.readContract({ address: CONTRACT, abi, functionName: "getMatch", args: [id, session.account, other] }),
+      // Pairs with a missing member were never computed.
+      const others = [0, 1, 2, 3, 4].filter((i) => i !== me && group.submitted[i] && group.submitted[me]);
+      const trades = await Promise.all(
+        others.map((i) => publicClient.readContract({ address: CONTRACT, abi, functionName: "getTrade", args: [id, BigInt(Math.min(i, me)), BigInt(Math.max(i, me))] })),
+      );
+      const clear = trades.length
+        ? await session.sdk.decryption.decryptValues(
+            trades.flatMap((t) => [t.matched, t.fill, t.price].map((encryptedValue) => ({ encryptedValue, contractAddress: CONTRACT }))),
+          )
+        : {};
+      const values = clear as Record<Hex, boolean | bigint | number>;
+      setResults(
+        others.flatMap((i, n) =>
+          values[trades[n].matched] ? [{ other: group.members[i], fill: BigInt(values[trades[n].fill]), price: BigInt(values[trades[n].price]) }] : [],
         ),
       );
-      const clear = await session.sdk.decryption.decryptValues(
-        handles.map((encryptedValue) => ({ encryptedValue, contractAddress: CONTRACT })),
-      );
-      setMatches(matchedMembers(others, handles, clear));
     });
 
-  const step = group.computed ? 2 : expired || allIn ? 1 : 0;
+  const showBalances = () =>
+    run(async () => {
+      if (!session) return;
+      setStage("Decrypting your balances… sign the request in your wallet");
+      const handles = await Promise.all(
+        TOKENS.map((token) => publicClient.readContract({ address: token, abi: tokenAbi, functionName: "confidentialBalanceOf", args: [session.account] })),
+      );
+      const clear = (await session.sdk.decryption.decryptValues(
+        handles.map((encryptedValue, i) => ({ encryptedValue, contractAddress: TOKENS[i] })),
+      )) as Record<Hex, bigint | number>;
+      setBalances(handles.map((h) => BigInt(clear[h])));
+    });
+
+  const withdraw = () =>
+    run(async () => {
+      if (!session) return;
+      setStage("Withdrawing… confirm in your wallet");
+      await confirmTx(await session.walletClient.writeContract({ address: CONTRACT, abi, functionName: "withdraw", args: [id] }));
+      setBalances(null);
+    });
+
+  const step = settled ? 2 : expired || allIn ? 1 : 0;
 
   return (
     <>
       <ol className="steps">
-        {["Submit", "Compute", "Decrypt"].map((label, i) => (
+        {["Submit", "Settle", "Results"].map((label, i) => (
           <li key={label} className={i === step ? "now" : i < step ? "past" : ""} aria-current={i === step ? "step" : undefined}>
             <b>{i < step ? "✓" : i + 1}</b>
             {label}
@@ -189,12 +234,12 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       <Notice kind="info" text={loadError ? WARNINGS.stale : ""} />
       <Card>
         <div className="row">
-          <h2>Group #{String(id)} · {group.asset}</h2>
-          <motion.span key={status} className={`badge ${group.computed ? "done" : ""}`} initial={{ scale: 0.85 }} animate={{ scale: 1 }}>
+          <h2>Group #{String(id)} · tBTC/tUSD</h2>
+          <motion.span key={status} className={`badge ${settled ? "done" : ""}`} initial={{ scale: 0.85 }} animate={{ scale: 1 }}>
             {status}
           </motion.span>
         </div>
-        {!group.computed && (expired ? <p className="muted">The deadline has passed.</p> : <Countdown seconds={remaining} />)}
+        {!settled && (expired ? <p className="muted">The deadline has passed.</p> : <Countdown seconds={remaining} />)}
         <div className="row">
           <CopyButton value={String(id)} label="Copy group ID" />
           <CopyButton value={link} label="Copy invitation link" />
@@ -210,7 +255,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
         </div>
         <ul className="members">
           {group.members.map((m, i) => {
-            const state = memberState(group.computed, group.submitted[i]);
+            const state = memberState(settled, group.submitted[i]);
             return (
               <motion.li key={m} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                 <span>
@@ -233,7 +278,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
           <>
             {me < 0 && <p>This wallet is not a member of the group. You can only view public information.</p>}
 
-            {me >= 0 && !group.computed && !group.submitted[me] && !expired && (
+            {me >= 0 && !settled && !group.submitted[me] && !expired && (
               <>
                 <h3>Who do you want to deal with?</h3>
                 <p className="muted">Pick one member or nobody. They only learn of it if they pick you too.</p>
@@ -254,9 +299,18 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
                       </label>
                     ))}
                     <label className="member-input">
-                      <span>{buy === false ? "Minimum price you accept" : "Maximum price you pay"} (whole number, encrypted)</span>
+                      <span>{buy === false ? "Minimum price you accept" : "Maximum price you pay"} (tUSD, encrypted)</span>
                       <input inputMode="numeric" value={price} onChange={(e) => { setPrice(e.target.value.trim()); setConfirming(false); }} />
                     </label>
+                    <label className="member-input">
+                      <span>Amount (tBTC, encrypted)</span>
+                      <input inputMode="numeric" value={amount} onChange={(e) => { setAmount(e.target.value.trim()); setConfirming(false); }} />
+                    </label>
+                    <p className="muted small">
+                      {buy === true && isAmount(price) && isAmount(amount)
+                        ? `${BigInt(price) * BigInt(amount)} tUSD will be escrowed. The faucet gives 1000000000.`
+                        : "Your funds are escrowed until the group is settled."}
+                    </p>
                   </>
                 )}
                 {choice !== null && choice >= 0 && (
@@ -278,32 +332,41 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
               </>
             )}
 
-            {me >= 0 && !group.computed && group.submitted[me] && !expired && !allIn && (
+            {me >= 0 && !settled && group.submitted[me] && !expired && !allIn && (
               <p>Your encrypted choice is in. Waiting for other members.</p>
             )}
 
-            {!group.computed && (expired || allIn) && (
-              <button className="primary" onClick={compute}>Compute matches</button>
+            {!settled && (expired || allIn) && (
+              <button className="primary" onClick={settle}>Settle trades ({Math.ceil((10 - group.settled) / 3)} transactions)</button>
             )}
 
-            {me >= 0 && group.computed && matches === null && (
-              <button className="primary" onClick={reveal}>Decrypt my matches</button>
+            {me >= 0 && settled && group.submitted[me] && results === null && (
+              <button className="primary" onClick={reveal}>Decrypt my results</button>
             )}
 
-            {me >= 0 && group.computed && matches !== null && (
+            {results !== null && (
               <motion.div className="result" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }}>
-                <Shield state={matches.length ? "done" : "idle"} />
-                {matches.length ? (
-                  matches.map((m) => (
-                    <p key={m} className="match">
-                      Mutual match with <b>{short(m)}</b> <CopyButton value={m} label="Copy address" />
+                <Shield state={results.length ? "done" : "idle"} />
+                {results.length ? (
+                  results.map((r) => (
+                    <p key={r.other} className="match">
+                      Traded {String(r.fill)} tBTC at {String(r.price)} tUSD with <b>{short(r.other)}</b>
                     </p>
                   ))
                 ) : (
-                  <p>No match. The pick was not mutual, or the side or price did not fit.</p>
+                  <p>No trade. The pick was not mutual, or the side, price or funds did not fit.</p>
                 )}
               </motion.div>
             )}
+
+            {me >= 0 && settled && group.submitted[me] && !group.withdrawn[me] && (
+              <button className="primary" onClick={withdraw}>Withdraw my funds</button>
+            )}
+
+            {me >= 0 && (
+              <button className="ghost" onClick={showBalances}>Show my balances</button>
+            )}
+            {balances && <p>{String(balances[0])} tBTC · {String(balances[1])} tUSD</p>}
           </>
         )}
         <Notice kind="error" text={error} />

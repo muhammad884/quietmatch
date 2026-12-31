@@ -9,15 +9,13 @@ import { friendlyError, type Session } from "./zama";
 export default function CreateGroup({ session, onCreated }: { session: Session; onCreated: (id: bigint) => void }) {
   const [members, setMembers] = useState<string[]>([session.account, "", "", "", ""]);
   const [minutes, setMinutes] = useState(60);
-  const [asset, setAsset] = useState("BTC/USDT");
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
 
   const valid = members.map((m) => isAddress(m.trim()) && m.trim() !== zeroAddress);
   const unique = new Set(members.map((m) => m.trim().toLowerCase())).size === 5;
-  const assetBytes = new TextEncoder().encode(asset.trim()).length;
-  const ready = valid.every(Boolean) && unique && assetBytes > 0 && assetBytes <= 32;
+  const ready = valid.every(Boolean) && unique;
 
   async function create() {
     setError("");
@@ -30,7 +28,7 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
         address: CONTRACT,
         abi,
         functionName: "createGroup",
-        args: [list, block.timestamp + BigInt(minutes * 60), asset.trim()],
+        args: [list, block.timestamp + BigInt(minutes * 60)],
       });
       setStage("Creating group…");
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -64,10 +62,6 @@ export default function CreateGroup({ session, onCreated }: { session: Session; 
         </motion.label>
       ))}
       {members.every(Boolean) && !unique && <Notice kind="error" text="Each address must be different." />}
-      <label className="member-input">
-        <span>Asset (public)</span>
-        <input value={asset} maxLength={32} onChange={(e) => { setAsset(e.target.value); setConfirming(false); }} />
-      </label>
       <label className="member-input">
         <span>Deadline</span>
         <select value={minutes} onChange={(e) => { setMinutes(Number(e.target.value)); setConfirming(false); }}>
