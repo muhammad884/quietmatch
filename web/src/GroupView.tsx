@@ -128,15 +128,11 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       const name = i === 0 ? "tBTC" : "tUSD";
       const account = session!.account;
       const balance = await publicClient.readContract({ address: token, abi: tokenAbi, functionName: "confidentialBalanceOf", args: [account] });
-      if (balance === ZERO) {
-        setStage(`Getting test ${name}… confirm in your wallet`);
-        await confirmTx(await session!.walletClient.writeContract({ address: token, abi: tokenAbi, functionName: "faucet" }));
-      }
       const allowed = await publicClient.readContract({ address: token, abi: tokenAbi, functionName: "isOperator", args: [account, CONTRACT] });
-      if (!allowed) {
-        setStage(`Allowing QuietSettle to escrow ${name}… confirm in your wallet`);
+      if (balance === ZERO || !allowed) {
+        setStage(`Step ${i + 1} of 3: get test ${name} and allow escrow. Confirm in your wallet`);
         const until = Math.floor(Date.now() / 1000) + 30 * 86400;
-        await confirmTx(await session!.walletClient.writeContract({ address: token, abi: tokenAbi, functionName: "setOperator", args: [CONTRACT, until] }));
+        await confirmTx(await session!.walletClient.writeContract({ address: token, abi: tokenAbi, functionName: "faucetAndSetOperator", args: [CONTRACT, until] }));
       }
     }
   }
@@ -146,7 +142,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
       if (!session || me < 0 || choice === null) return;
       setConfirming(false);
       await prepare();
-      setStage("Encrypting your order on this device…");
+      setStage("Step 3 of 3: encrypting your order on this device…");
       const trading = choice !== -1;
       const others = group.members.map((_, i) => i).filter((i) => i !== me);
       const { encryptedValues: v, inputProof } = await session.sdk.encrypt({
@@ -159,7 +155,7 @@ export default function GroupView({ id, session }: { id: bigint; session: Sessio
         contractAddress: CONTRACT,
         userAddress: session.account,
       });
-      setStage("Sending… confirm in your wallet");
+      setStage("Step 3 of 3: sending your order. Confirm in your wallet");
       await confirmTx(
         await session.walletClient.writeContract({
           address: CONTRACT,

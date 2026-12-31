@@ -21,8 +21,7 @@ export const abi = parseAbi([
   "event GroupCreated(uint256 indexed groupId, address indexed creator, address[5] members, uint64 deadline)",
 ]);
 export const tokenAbi = parseAbi([
-  "function faucet()",
-  "function setOperator(address operator, uint48 until)",
+  "function faucetAndSetOperator(address operator, uint48 until)",
   "function isOperator(address holder, address spender) view returns (bool)",
   "function confidentialBalanceOf(address account) view returns (bytes32)",
 ]);

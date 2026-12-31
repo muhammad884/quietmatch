@@ -19,16 +19,22 @@ contract ConfidentialTestToken is ZamaBscConfig {
         symbol = symbol_;
     }
 
-    function faucet() external {
+    function faucet() public {
         euint64 next = FHE.add(_balances[msg.sender], FHE.asEuint64(1_000_000_000));
         _set(msg.sender, next);
+    }
+
+    /// @notice Test tokens and an operator permission in one transaction.
+    function faucetAndSetOperator(address operator, uint48 until) external {
+        faucet();
+        setOperator(operator, until);
     }
 
     function confidentialBalanceOf(address account) external view returns (euint64) {
         return _balances[account];
     }
 
-    function setOperator(address operator, uint48 until) external {
+    function setOperator(address operator, uint48 until) public {
         _operators[msg.sender][operator] = until;
     }
 

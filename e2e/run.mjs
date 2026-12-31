@@ -25,8 +25,7 @@ const abi = parseAbi([
   "event GroupCreated(uint256 indexed groupId, address indexed creator, address[5] members, uint64 deadline)",
 ]);
 const tokenAbi = parseAbi([
-  "function faucet()",
-  "function setOperator(address operator, uint48 until)",
+  "function faucetAndSetOperator(address operator, uint48 until)",
   "function confidentialBalanceOf(address account) view returns (bytes32)",
 ]);
 
@@ -107,8 +106,7 @@ async function main() {
     const hash = await funder.wallet.sendTransaction({ to: m.address, value: parseEther("0.008"), gasPrice: GAS_PRICE });
     await wait(`fund member ${i}`, hash);
     for (const token of tokens) {
-      await send(m, `faucet ${i}`, token, tokenAbi, "faucet");
-      await send(m, `setOperator ${i}`, token, tokenAbi, "setOperator", [CFG.address, 281474976710655]);
+      await send(m, `faucet and allow ${i}`, token, tokenAbi, "faucetAndSetOperator", [CFG.address, 281474976710655]);
     }
   }
 
