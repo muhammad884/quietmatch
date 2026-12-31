@@ -34,11 +34,14 @@ test("submitting needs the address check and a second confirmation", async ({ pa
   await page.getByRole("radio").first().check();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("checkbox").check();
-  // A side and a price are also required.
+  // A side, a price and an amount are also required.
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByRole("radio", { name: "I want to buy" }).check();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await page.getByLabel(/price you pay/).fill("100");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+  await page.getByLabel(/^Amount/).fill("10");
+  await expect(page.getByText("1000 tUSD will be escrowed.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Your choice cannot be changed after you submit.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Yes, encrypt and submit" })).toBeVisible();
@@ -104,25 +107,25 @@ test("an open group shows who submitted and a countdown", async ({ page }) => {
   await expect(page.getByText("sec", { exact: true })).toBeVisible();
 });
 
-test("an expired group can be computed", async ({ page }) => {
+test("an expired group can be settled", async ({ page }) => {
   await open(page, "/?group=1", chainState({ expired: true }));
   await connect(page);
   await expect(page.getByText("The deadline has passed.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Compute matches" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Settle trades (4 transactions)" })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
 });
 
 test("no result is shown unless decryption succeeds", async ({ page }) => {
-  await open(page, "/?group=1", chainState({ computed: true, submitted: [true, true, false, false, false] }));
+  await open(page, "/?group=1", chainState({ settled: true, submitted: [true, true, false, false, false] }));
   await expect(page.getByText("Did not submit")).toHaveCount(3);
   await connect(page);
-  await page.getByRole("button", { name: "Decrypt my matches" }).click();
+  await page.getByRole("button", { name: "Decrypt my results" }).click();
   // The relayer is blocked and the wallet refuses to sign, so decryption cannot complete.
   await page.waitForTimeout(8000);
-  await expect(page.getByText(/mutual match/i)).toHaveCount(0);
+  await expect(page.getByText(/Traded|No trade/)).toHaveCount(0);
   await emit(page, "accountsChanged");
-  await expect(page.getByText(/mutual match/i)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Decrypt my matches" })).toHaveCount(0);
+  await expect(page.getByText(/Traded|No trade/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Decrypt my results" })).toHaveCount(0);
 });
 
 test("creating a group asks for confirmation, and a rejected transaction is not a success", async ({ page }) => {

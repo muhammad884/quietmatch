@@ -1,22 +1,20 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { decodeFunctionData, encodeFunctionResult, parseAbi } from "viem";
-import deployment from "../../deployment.json" with { type: "json" };
+import deployment from "../../settlement.json" with { type: "json" };
 
 export const CONTRACT = deployment.address;
 export const MEMBERS = ["1", "2", "3", "4", "5"].map((d) => `0x${d.repeat(40)}`) as `0x${string}`[];
 export const OUTSIDER = `0x${"9".repeat(40)}`;
 
 const abi = parseAbi([
-  "function getGroup(uint256 groupId) view returns (address[5] members, uint64 deadline, uint8 submittedCount, bool computed)",
-  "function getAsset(uint256 groupId) view returns (string)",
-  "function hasSubmitted(uint256 groupId, address member) view returns (bool)",
-  "function getMatch(uint256 groupId, address a, address b) view returns (bytes32)",
+  "function getGroup(uint256 id) view returns ((address[5] members, uint64 deadline, uint8 submittedMask, uint8 withdrawnMask, uint8 settledPairs))",
+  "function getTrade(uint256 id, uint256 a, uint256 b) view returns ((bytes32 matched, bytes32 fill, bytes32 price))",
 ]);
 
-export type Chain = { computed: boolean; expired: boolean; submitted: boolean[]; down: boolean };
+export type Chain = { settled: boolean; expired: boolean; submitted: boolean[]; down: boolean };
 
 export function chainState(over: Partial<Chain> = {}): Chain {
-  return { computed: false, expired: false, submitted: [false, false, false, false, false], down: false, ...over };
+  return { settled: false, expired: false, submitted: [false, false, false, false, false], down: false, ...over };
 }
 
 /** Answers the RPC calls of the app from `state`. Group 1 exists. Every other request is blocked. */
@@ -35,19 +33,15 @@ export async function mockNetwork(context: BrowserContext, state: Chain) {
         // The SDK also reads Zama protocol contracts (for example getVersion). They are not mocked.
         return { error: { code: 3, message: "execution reverted" } };
       }
-      const { functionName, args } = call;
-      if (args[0] !== 1n) return { error: { code: 3, message: "execution reverted" } };
-      if (functionName === "getGroup") {
+      if (call.args[0] !== 1n) return { error: { code: 3, message: "execution reverted" } };
+      if (call.functionName === "getGroup") {
         const deadline = BigInt(state.expired ? now - 10 : now + 3600);
-        const count = state.submitted.filter(Boolean).length;
-        return { result: encodeFunctionResult({ abi, functionName, result: [MEMBERS as any, deadline, count, state.computed] }) };
+        const submittedMask = state.submitted.reduce((mask, on, i) => (on ? mask | (1 << i) : mask), 0);
+        const group = { members: MEMBERS as any, deadline, submittedMask, withdrawnMask: 0, settledPairs: state.settled ? 10 : 0 };
+        return { result: encodeFunctionResult({ abi, functionName: "getGroup", result: group }) };
       }
-      if (functionName === "getAsset") return { result: encodeFunctionResult({ abi, functionName, result: "BTC/USDT" }) };
-      if (functionName === "hasSubmitted") {
-        const i = MEMBERS.findIndex((m) => m === String(args[1]).toLowerCase());
-        return { result: encodeFunctionResult({ abi, functionName, result: state.submitted[i] }) };
-      }
-      return { result: encodeFunctionResult({ abi, functionName: "getMatch", result: `0x${"cd".repeat(32)}` }) };
+      const handle = `0x${"cd".repeat(32)}` as const;
+      return { result: encodeFunctionResult({ abi, functionName: "getTrade", result: { matched: handle, fill: handle, price: handle } }) };
     }
     return { error: { code: -32601, message: "not mocked" } };
   };
