@@ -99,6 +99,12 @@ contract QuietSettleTest is TestFhevm {
         for (uint256 i = 0; i < 5; i++) _expect(i, START, START);
     }
 
+    function test_deadlineCannotExceedSevenDays() public {
+        qs.createGroup(who, uint64(block.timestamp + 7 days));
+        vm.expectRevert(QuietSettle.DeadlineTooFar.selector);
+        qs.createGroup(who, uint64(block.timestamp + 7 days + 1));
+    }
+
     function test_cannotWithdrawTwice() public {
         _run(100, 1, 100, 1);
         vm.prank(who[0]);

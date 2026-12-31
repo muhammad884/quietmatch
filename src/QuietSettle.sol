@@ -17,6 +17,8 @@ contract QuietSettle is ZamaBscConfig {
     uint256 private constant SIZE = 5;
     uint8 private constant ALL = 31;
     uint8 private constant PAIRS = 10;
+    /// @dev Limits how long one missing member can keep others' escrow waiting.
+    uint256 public constant MAX_DURATION = 7 days;
 
     struct Group {
         address[5] members;
@@ -57,6 +59,7 @@ contract QuietSettle is ZamaBscConfig {
 
     error BadMembers();
     error DeadlineNotInFuture();
+    error DeadlineTooFar();
     error UnknownGroup();
     error NotMember();
     error DeadlinePassed();
@@ -73,6 +76,7 @@ contract QuietSettle is ZamaBscConfig {
 
     function createGroup(address[5] calldata members, uint64 deadline) external returns (uint256 id) {
         if (deadline <= block.timestamp) revert DeadlineNotInFuture();
+        if (deadline > block.timestamp + MAX_DURATION) revert DeadlineTooFar();
         for (uint256 i = 0; i < SIZE; i++) {
             if (members[i] == address(0)) revert BadMembers();
             for (uint256 j = i + 1; j < SIZE; j++) {

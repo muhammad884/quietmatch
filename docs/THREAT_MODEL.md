@@ -19,6 +19,7 @@ The Zama Protocol (coprocessors and key management), BNB Smart Chain, the userâ€
 
 ## Funds
 - An insufficient balance moves nothing and the member cannot trade.
+- A deadline is at most 7 days away, which limits how long a missing member can delay othersâ€™ funds.
 - Anyone can settle after the deadline, so funds do not depend on one member acting. Someone must pay the gas.
 - Withdrawal is allowed once, only after all 10 pairs are settled.
 - The contract has no owner and no upgrade path, so a bug cannot be patched in place.

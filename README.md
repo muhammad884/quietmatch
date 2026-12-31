@@ -14,7 +14,7 @@ In OTC trading, showing interest is itself sensitive. A desk that learns you wan
 Five wallets form a group to trade tBTC against tUSD. Each privately picks at most one member, a side, a limit price and an amount. A pair trades only if both picked each other, they take opposite sides, the prices cross and both escrows are complete. The fill is the smaller amount, at the midpoint of the two limits.
 
 ## Flow
-1. `createGroup`: 5 unique wallets and a deadline.
+1. `createGroup`: 5 unique wallets and a deadline at most 7 days away.
 2. `submit`: encrypted picks, side, price and amount. The contract computes what each member owes and escrows both tokens, one of them as an encrypted zero, so the side stays hidden.
 3. `settle`: after all 5 submit or after the deadline, anyone settles the 10 pairs, 3 per transaction to stay within FHE computation limits.
 4. `withdraw`: each member takes back unused funds plus what they bought or earned.
@@ -30,10 +30,11 @@ Five wallets form a group to trade tBTC against tUSD. Each privately picks at mo
 Member addresses, deadline, who submitted, who withdrew, and the timing and sender of every transaction.
 
 ## Verification
-- **Mock tests** (`forge test`): partial fill at the midpoint, price gap, underfunded buyer, double withdrawal, early withdrawal. A cleartext mock, not real cryptography.
+- **Mock tests** (`forge test`): partial fill at the midpoint, price gap, underfunded buyer, double withdrawal, early withdrawal, the deadline cap, and a fuzz test of final balances against a plain model. A cleartext mock, not real cryptography.
 - **Testnet run** (30 December 2026): real encryption and decryption from faucet to withdrawal. All five members’ final balances were checked, and a third member could not decrypt a fill.
 - **Manual run** (30 December 2026): a trade between two wallets on a phone.
-- **Not done:** no independent audit, no fuzz tests or static analysis review of `QuietSettle`, and the browser screen tests have not been updated for settlement.
+- **Slither** (31 December 2026): no High findings. The Medium and Low ones (reentrancy around calls to the fixed FHE and token contracts, default-zero locals, ignored `FHE.allow` returns, deadline timestamps) were reviewed by the authors and judged not exploitable with these tokens. `withdraw` does not check the amount the token moved, which must be revisited for other tokens.
+- **Not done:** no independent audit, and the browser screen tests have not been updated for settlement.
 
 ## Limitations
 - **Someone who controls the other 4 wallets in your group can learn your pick.** Only join groups where you know who holds each wallet.
